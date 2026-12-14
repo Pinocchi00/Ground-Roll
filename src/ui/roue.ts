@@ -9,10 +9,10 @@ import { chaqueImage } from './temps.ts';
  * la barre rouge marque la sienne. Autour, le chiffre du meneur est plein, celui de l'autre reste éteint.
  */
 const V = 348, BORD = 112, CENTRE = 30;
-const trait = (i: number, r: number): string => {
-  const [a, b] = [sommet(i, r), sommet(i + 1, r)], k = 0.1;
-  // La barre s'arrête avant les bords de la part : deux voisines ne se touchent jamais.
-  return [[a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k], [b[0] + (a[0] - b[0]) * k, b[1] + (a[1] - b[1]) * k]].map((p) => p.map((x) => x.toFixed(1)).join(',')).join(' ');
+/** Une bande qui épouse exactement les bords de la part, jamais au-delà. */
+const bande = (i: number, r: number): string => {
+  const c = Math.max(CENTRE + 5, Math.min(BORD - 5, r));
+  return tranche(i, c - 3.5, c + 3.5);
 };
 
 export class Roue {
@@ -41,7 +41,8 @@ export class Roue {
       <polygon class="sol" points="${STATS.map((_, i) => sommet(i, BORD + 7).map((x) => x.toFixed(1)).join(',')).join(' ')}"/>
       ${COULEURS.map((c, i) => `<polygon class="creux" points="${tranche(i, CENTRE, BORD)}" style="fill:${c}"/>`).join('')}
       ${COULEURS.map((c, i) => `<polygon class="plein" data-i="${i}" style="fill:${c}"/>`).join('')}
-      ${lui ? STATS.map((_, i) => `<polyline class="lui-b" points="${trait(i, r(lui[i]))}"/><polyline class="lui" points="${trait(i, r(lui[i]))}"/>`).join('') : ''}
+      ${lui ? STATS.map((_, i) => `<polygon class="lui" points="${bande(i, r(lui[i]))}"/>`).join('') : ''}
+      ${STATS.map((_, i) => `<polygon class="cadre" points="${tranche(i, CENTRE, BORD)}"/>`).join('')}
       <polygon class="moyeu" points="${STATS.map((_, i) => sommet(i, CENTRE).map((x) => x.toFixed(1)).join(',')).join(' ')}"/></svg>
       <span class="roue-n"><b></b><small>NIV</small></span>
       ${STATS.map((s, i) => {
