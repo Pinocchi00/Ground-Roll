@@ -152,7 +152,7 @@ export function sonDuFait(f: Fait): Son | null {
 
 /** Le bruit de chaque bouton ; les autres font « touche ». Rien quand l'écran joue déjà le sien. */
 const GESTES: Record<string, Son | null> = {
-  onglet: 'onglet', choisir: 'onglet', clause: 'onglet', de: 'jeton', carte: 'carte', prendre: 'carte', coach: 'progres', pack: null,
+  onglet: 'onglet', choisir: 'onglet', clause: 'onglet', de: 'jeton', carte: 'carte', elire: 'onglet', valider: null, dechirer: null, coach: 'progres',
   mettre: 'carte', echanger: 'carte', ranger: 'carte', vendre: 'argent', relancer: null, signer: null, nego: null, sons: null, musique: null,
 };
 function geste(e: Event): void {

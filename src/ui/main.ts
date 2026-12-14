@@ -70,7 +70,7 @@ function jouer(): void {
     else if (p.phase === 'camp') ecranCamp(p, sauver, () => iris(jouer));
     else if (p.phase === 'combat') void ecranCombat(p).then(() => { finDuCombat(p); avancer(); });
     else if (p.phase === 'resultat') ecranResultat(p, (c) => { taireAir(); continuer(p, c); avancer(); });
-    else if (p.phase === 'offres') ecranOffres(p, (org, c) => { signer(p, org, c); jouerAir('signature'); avancer(); }, () => { rester(p); avancer(); }, sauver);
+    else if (p.phase === 'offres') ecranOffres(p, (org, c) => { signer(p, org, c); avancer(); }, () => { rester(p); avancer(); }, sauver);
     else {
       const r = reglages.record, v = victoires(p), c = p.ceintures.length;
       const mieux = v > 0 && (!r || c > r.ceintures || (c === r.ceintures && v > r.victoires));

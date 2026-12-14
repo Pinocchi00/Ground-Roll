@@ -154,7 +154,7 @@ export function effets(cartes: readonly Carte[]): Effets {
 export function poidsRarete(qualite: number, min: Rarete = 0): number[] {
   return RARETES.map((_, i) => (i < min ? 0 : Math.exp(i > qualite ? -(i - qualite) * 1.3 : -(qualite - i) * 0.7)));
 }
-/** Tire `n` cartes différentes. Une carte au niveau maximum ne sort plus : chaque tirage sert. */
+/** Tire `n` cartes différentes, de familles différentes tant qu'il en reste : un choix, pas trois fois la même idée. Une carte au niveau maximum ne sort plus. */
 export function tirerCartes(h: Hasard, n: number, poids: readonly number[], possedees: readonly Carte[], fam?: Famille): string[] {
   const pleines = new Set(possedees.filter(pleine).map((k) => k.id)), pris: string[] = [];
   while (pris.length < n) {
@@ -165,7 +165,8 @@ export function tirerCartes(h: Hasard, n: number, poids: readonly number[], poss
     // Une rareté épuisée laisse sa part aux autres.
     const p = poids.map((x, r) => (ici.some((m) => m.rar === r) ? x : 0));
     const r = p.some((x) => x > 0) ? tirerPoids(h, p) : -1;
-    pris.push(choisir(h, r < 0 ? ici : ici.filter((m) => m.rar === r)).id);
+    const rang = r < 0 ? ici : ici.filter((m) => m.rar === r), neuves = rang.filter((m) => !pris.some((id) => modele(id).fam === m.fam));
+    pris.push(choisir(h, neuves.length ? neuves : rang).id);
   }
   return pris;
 }

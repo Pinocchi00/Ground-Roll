@@ -11,6 +11,9 @@
   --sec:cubic-bezier(.16,1,.3,1);
   /* Quatre coins coupés, en trois tailles */
   --grand:polygon(14px 0,calc(100% - 14px) 0,100% 14px,100% calc(100% - 14px),calc(100% - 14px) 100%,14px 100%,0 calc(100% - 14px),0 14px);
+  /* Le même bloc, 4 ou 2 px plus petit : ses coins sont coupés de ce qu'il faut pour que le tour ait partout la même épaisseur */
+  --grand4:polygon(11.66px 0,calc(100% - 11.66px) 0,100% 11.66px,100% calc(100% - 11.66px),calc(100% - 11.66px) 100%,11.66px 100%,0 calc(100% - 11.66px),0 11.66px);
+  --grand2:polygon(12.83px 0,calc(100% - 12.83px) 0,100% 12.83px,100% calc(100% - 12.83px),calc(100% - 12.83px) 100%,12.83px 100%,0 calc(100% - 12.83px),0 12.83px);
   --lame:polygon(9px 0,calc(100% - 9px) 0,100% 9px,100% calc(100% - 9px),calc(100% - 9px) 100%,9px 100%,0 calc(100% - 9px),0 9px);
   --petit:polygon(6px 0,calc(100% - 6px) 0,100% 6px,100% calc(100% - 6px),calc(100% - 6px) 100%,6px 100%,0 calc(100% - 6px),0 6px);
   --grain:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.82' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .05 0 0 0 0 .04 0 0 0 0 .04 0 0 0 1.5 -.62'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
@@ -78,7 +81,7 @@ button.bourse::after{content:'';width:8px;height:8px;border:solid var(--moi);bor
 
 /* Le bouton : un bloc plein. Il s'enfonce d'un coup sec. */
 .btn{display:block;width:100%;flex:none;background:var(--bord);padding:2px;clip-path:var(--grand)}
-.btn>span{min-height:52px;display:flex;align-items:center;justify-content:center;gap:9px;background:var(--noir);color:var(--blanc);font:800 30px/.9 var(--titre);text-transform:uppercase;text-align:center;padding:5px 14px 3px;white-space:nowrap;clip-path:var(--grand)}
+.btn>span{min-height:52px;display:flex;align-items:center;justify-content:center;gap:9px;background:var(--noir);color:var(--blanc);font:800 30px/.9 var(--titre);text-transform:uppercase;text-align:center;padding:5px 14px 3px;white-space:nowrap;clip-path:var(--grand2)}
 .btn>span>span{display:block}
 .btn.jaune{background:var(--moi)}
 .btn.jaune>span{background:var(--moi);color:var(--noir)}
@@ -153,6 +156,7 @@ b.d{color:#FF7465}
 .portes .plein small{color:var(--noir);font-weight:700}
 .pas{display:flex;gap:5px;margin:2px 0 4px}
 .pas i{width:15px;height:15px;background:#57504D}
+.pas .v{background:var(--vert)}
 .alerte{background:var(--lui);color:var(--noir);clip-path:var(--lame);padding:9px 14px;font-weight:700;font-size:15px;display:flex;align-items:center;justify-content:space-between;gap:10px}
 .alerte.age{background:var(--blanc)}
 .alerte button{text-decoration:underline;text-underline-offset:3px;padding:8px 0;margin:-8px 0}
@@ -246,21 +250,28 @@ b.d{color:#FF7465}
 
 /* Les cartes : le tour, l'affiche et le bandeau ont la couleur de la rareté */
 .carte{display:block;background:var(--k);padding:4px;text-align:left;position:relative;min-width:0;clip-path:var(--grand)}
-.carte-i{position:relative;display:flex;flex-direction:column;gap:5px;height:100%;min-height:216px;background:var(--noir);color:var(--blanc);padding:0 8px 31px;overflow:hidden;clip-path:var(--grand)}
-.affiche{align-self:stretch;margin:0 -8px 1px;width:calc(100% + 16px);height:var(--art,108px);border-bottom:4px solid var(--k)}
+.carte-i{position:relative;display:flex;flex-direction:column;gap:5px;height:100%;min-height:216px;background:linear-gradient(var(--noir),var(--noir)) 0 var(--art,108px)/100% calc(100% - var(--art,108px) - var(--bande,31px) + 3px) no-repeat,var(--k);color:var(--blanc);padding:0 8px var(--bande,31px);overflow:hidden;clip-path:var(--grand4)}
+.affiche{align-self:stretch;margin:0 -8px;width:calc(100% + 16px);height:var(--art,108px)}
+.affiche text{font-family:var(--titre);font-weight:800}
 .carte-i>b{font:800 25px/.84 var(--titre);text-transform:uppercase}
 .carte-t{font-size:14px;line-height:1.12;flex:1}
+.carte-t b,.vc>p b{font-weight:700;color:color-mix(in srgb,var(--s) 72%,#fff)}
 .carte-b{position:absolute;left:0;right:0;bottom:0;background:var(--k);color:var(--noir);font:800 17px/1 var(--titre);text-align:center;text-transform:uppercase;padding:7px 4px 4px;white-space:nowrap}
-.carte-n{position:absolute;top:0;right:0;background:var(--noir);color:var(--blanc);font:800 17px/1 var(--titre);padding:6px 8px 4px;border:solid var(--k);border-width:0 0 4px 4px}
-.carte-tag{position:absolute;top:0;left:0;right:0;background:var(--blanc);color:var(--noir);font-weight:700;font-size:13px;line-height:21px;text-align:center}
+/* Le niveau : une barre par niveau, pleine quand il est atteint */
+.carte-n{display:flex;gap:2px;margin:-5px -8px 1px;background:var(--noir);padding:3px 4px 2px;border:solid var(--k);border-width:3px 0 0}
+.carte-n i{flex:1;height:6px;background:#4A4340}
+.carte-n .on{background:var(--k)}
+.carte-n .neuf{animation:neuf .5s ease-in-out infinite alternate}
+@keyframes neuf{to{background:var(--blanc)}}
+.carte-tag{margin:-5px -8px 1px;background:var(--blanc);color:var(--noir);font-weight:700;font-size:13px;line-height:21px;text-align:center}
 /* Plus elle est rare, plus elle vit : l'épique brille, la légendaire aussi souvent, le tour de la mythique tourne */
-.carte:is(.r3,.r4,.r5) .carte-i::after{content:'';position:absolute;top:0;left:0;width:34%;height:calc(var(--art,108px) - 4px);background:linear-gradient(90deg,transparent,rgba(255,255,255,.75) 35% 65%,transparent);transform:translateX(-110%);animation:reflet 5s ease-in-out infinite}
+.carte:is(.r3,.r4,.r5) .carte-i::after{content:'';position:absolute;top:0;left:0;width:34%;height:var(--art,108px);background:linear-gradient(90deg,transparent,rgba(255,255,255,.75) 35% 65%,transparent);transform:translateX(-110%);animation:reflet 5s ease-in-out infinite}
 .carte.r4 .carte-i::after{animation-duration:3.2s}
 .carte.r5 .carte-i::after{animation-duration:2.2s}
 .carte.r5::before{content:'';position:absolute;left:50%;top:50%;width:360px;height:360px;margin:-180px;background:conic-gradient(#FF5C7A,#F0B220,#3DBE6A,#4A8FF0,#A069F5,#FF5C7A);animation:tourne 5s linear infinite}
 @keyframes reflet{0%,55%{transform:translateX(-110%)}100%{transform:translateX(310%)}}
 .carte.libre{background:#57504D}
-.carte.libre .carte-i{justify-content:center;align-items:center;color:var(--gris)}
+.carte.libre .carte-i{background:var(--noir);justify-content:center;align-items:center;color:var(--gris)}
 button.carte{transition:transform .12s var(--sec)}
 button.carte:active{transform:translateY(-6px)}
 .grille{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;perspective:900px}
@@ -269,9 +280,9 @@ button.carte:active{transform:translateY(-6px)}
 .vc .carte-i>b{font-size:34px}
 .vc .carte-t{font-size:17px}
 .vc .carte-b{font-size:21px}
-.vc .carte-i{min-height:316px;padding-bottom:40px}
+.vc .carte-i{min-height:316px;--bande:40px}
 .vc>p{text-wrap:balance;align-self:stretch;background:var(--noir);text-align:center;font-size:16px;padding:9px 14px}
-.vc>p b{font:800 20px/1 var(--titre);text-transform:uppercase;color:var(--moi);margin-right:8px}
+.vc>p>b:first-child{font:800 20px/1 var(--titre);text-transform:uppercase;color:var(--moi);margin-right:8px}
 .vc-a{align-self:stretch;display:grid;grid-template-columns:1fr 1fr;gap:7px}
 .lien{font-weight:700;font-size:16px;text-decoration:underline;text-underline-offset:4px;padding:10px 26px;margin:-5px 0 -6px}
 
@@ -289,10 +300,10 @@ button.carte:active{transform:translateY(-6px)}
 /* Trop cher : il s'éteint, son prix aussi */
 .pack.cher{background-color:color-mix(in srgb,var(--k) 46%,#2C2726)}
 .pack.cher em{color:var(--gris)}
-.pack.geant{width:190px;height:248px;padding-top:44px;gap:16px}
+.pack.geant{width:210px;height:290px;padding-top:54px;gap:20px;transition:none}
 .pack.geant b{font-size:50px}
 .pack.geant{background-size:100% 30px,100% 30px,auto,auto}
-.haut-p,.bas-p{grid-area:1/1}
+.haut-p,.bas-p{grid-area:1/1;display:block}
 .haut-p{clip-path:inset(0 0 calc(100% - 32px))}
 .bas-p{clip-path:inset(32px 0 0)}
 .pack:active:not(:disabled){transform:scale(.96)}
@@ -313,17 +324,29 @@ button.carte:active{transform:translateY(-6px)}
 .fen h2{font-size:38px}
 .fen.haute .fen-d{max-height:calc(100vh - 220px);max-height:calc(100dvh - 220px);overflow-y:auto;scrollbar-width:none;padding-block:7px;-webkit-mask-image:linear-gradient(transparent,#000 8px calc(100% - 10px),transparent);mask-image:linear-gradient(transparent,#000 8px calc(100% - 10px),transparent)}
 .fen .fen-d{min-width:0}
-.fen.large .ouv-c{flex-wrap:wrap}
-.fen.large .ouv-c .carte{width:calc((100% - 14px)/3)}
 .fen details{border-bottom:2px solid var(--noir3);padding-bottom:8px}
 .fen summary{font:800 23px/1.5 var(--titre);text-transform:uppercase;cursor:pointer}
 .aide{display:grid;gap:7px;padding:4px 0}
-.ouv{position:relative;display:flex;flex-direction:column;gap:14px;perspective:900px;padding-bottom:6px}
-.ouv-p{position:absolute;inset:30px 0 0;display:grid;place-items:center;pointer-events:none;z-index:3}
-.ouv-c{display:flex;justify-content:center;gap:7px}
-.ouv-c .carte{width:calc((100% - 14px)/3)}
-.ouv-c.n1 .carte{width:170px}
-.ouv-c.n2 .carte{width:44%}
+/* L'ouverture d'un pack, plein écran : le sachet, puis ses cartes */
+.rayons{position:absolute;inset:0;width:100%;height:100%}
+.ouverture{position:fixed;inset:0;z-index:25;overflow:hidden;background:var(--noir);display:grid;place-items:center}
+.ouverture>:is(.ouv-s,.ouv-r){grid-area:1/1;position:relative}
+.ouv-s{z-index:2;inset:0;width:100%;height:100%;display:grid;place-content:center;justify-items:center;gap:26px;overflow:hidden}
+.ouv-l{display:grid}
+.ouv-l .pack{display:flex}
+.ouv-s>b{font:800 30px/1 var(--titre);text-transform:uppercase;background:var(--noir);padding:11px 18px 8px;clip-path:var(--lame);animation:invite .8s .7s ease-in-out infinite alternate}
+@keyframes invite{to{transform:scale(1.07)}}
+/* La lumière sort par la fente */
+.ouv-l::after{content:'';grid-area:1/1;z-index:1;height:7px;margin:29px -14px 0;background:#fff;box-shadow:0 0 22px 7px #fff;transform:scaleX(0);transform-origin:left}
+.ouvre .ouv-l::after{animation:fente .34s ease-in forwards}
+@keyframes fente{to{transform:none}}
+.ouvre.ouvert .ouv-l::after{animation:none;opacity:0}
+.ouvre{pointer-events:none}
+.ouvre>b{visibility:hidden}
+.ouv-r{visibility:hidden;width:100%;max-width:520px;display:flex;flex-direction:column;gap:14px;padding:calc(12px + env(safe-area-inset-top)) 10px calc(12px + env(safe-area-inset-bottom))}
+.ouv-r>*{flex:none}
+.ouv-r.la{visibility:visible}
+.ouv-r .choix{background:none}
 .taux{width:100%;border-collapse:collapse}
 .taux th,.taux td{padding:7px 2px;border-bottom:2px solid var(--noir3);text-align:right;font-size:12.5px;line-height:1.05}
 .taux td{font-size:15px}
@@ -374,29 +397,37 @@ button.carte:active{transform:translateY(-6px)}
 .annonce b small{display:block;font:700 14px/1.1 var(--texte);text-transform:none;margin-top:5px}
 .annonce em{font:800 min(72px,15vw)/.8 var(--titre);color:var(--blanc);background:var(--noir);padding:9px 15px 3px;clip-path:var(--lame)}
 .jeton{position:absolute;left:0;top:0;z-index:8;width:50px;height:50px;display:grid;place-items:center;color:var(--noir);font:800 27px/1 var(--titre);pointer-events:none}
-.table{flex:none;background:var(--bord);padding:2px;clip-path:var(--grand)}
-.table-i{background:var(--noir);padding:15px 8px 9px;clip-path:var(--grand)}
+/* Le fond de la table est découpé à part : un dé lancé passe au-dessus du bord sans être coupé */
+.table{flex:none;position:relative;z-index:2;isolation:isolate;padding:2px}
+.table::before,.table::after{content:'';position:absolute;inset:0;z-index:-1;background:var(--bord);clip-path:var(--grand)}
+.table::after{inset:2px;background:var(--noir);clip-path:var(--grand2)}
+.table-i{padding:13px 8px 9px}
 .des{display:flex;flex-wrap:wrap;justify-content:center;gap:9px 7px}
-.de{--d:min(64px,17.4%);width:var(--d);aspect-ratio:1;flex:none;position:relative}
+.de{--d:min(64px,17.4%);width:var(--d);flex:none;position:relative}
 .des.n6{gap:6px}
 .des.n6 .de{--d:15%}
 .des:is(.n7,.n8){padding:0 calc(50% - 138px)}
 .des:is(.n7,.n8) .de{--d:56px}
-/* Le dé a des facettes franches, pas de contour. Gardé, il s'entoure de blanc et les autres s'éteignent. */
-.de-f{position:absolute;inset:5px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;color:var(--noir);background:linear-gradient(rgba(255,255,255,.26) 0 29.3%,transparent 29.3% 70.7%,rgba(13,11,11,.24) 70.7%),var(--k)}
+/* Le dé a des facettes franches. Gardé : un contour blanc, de la même épaisseur partout, et son étiquette. À relancer : il s'éteint. */
+.de-c{display:block;position:relative;width:100%;aspect-ratio:1}
+.de-f,.de-r{position:absolute;inset:6px}
+.de-f{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;color:var(--noir);background:linear-gradient(rgba(255,255,255,.26) 0 29.3%,transparent 29.3% 70.7%,rgba(13,11,11,.24) 70.7%),var(--k)}
 .de-f svg{width:46%;height:auto}
 .de-f b{font:800 13px/1 var(--titre)}
 .des.n6 .de-f b,.des.n7 .de-f b,.des.n8 .de-f b{font-size:12px}
-.de-g{position:absolute;inset:0;z-index:-1;background:var(--blanc);transform:scale(.8);opacity:0;transition:transform .16s var(--sec),opacity .1s}
-.de{z-index:0}
+.de-g{position:absolute;inset:0;background:var(--blanc);transform:scale(.8);opacity:0;transition:transform .16s var(--sec),opacity .1s}
+.de-g::after{content:'';position:absolute;inset:3px;background:var(--noir);clip-path:inherit}
 .de.garde .de-g{transform:none;opacity:1}
-.de.garde .de-f{inset:4px;border:3px solid var(--noir);margin:0}
-.de:not(.garde):not(.vole) .de-f{box-shadow:inset 0 0 0 70px rgba(13,11,11,.36)}
-.de-r{position:absolute;inset:5px;overflow:hidden;visibility:hidden}
+.de:not(.garde):not(.vole) .de-f{box-shadow:inset 0 0 0 70px rgba(13,11,11,.4)}
+.de>small{display:block;text-align:center;font-size:12.5px;line-height:15px;margin-top:2px;color:var(--gris);white-space:nowrap}
+.de.garde>small{background:var(--blanc);color:var(--noir)}
+.de.vole>small{visibility:hidden}
+.de-r{overflow:hidden;visibility:hidden}
 .de-r>span{position:absolute;left:0;right:0;top:0;height:900%}
 .de-r i{display:grid;place-items:center;height:11.1112%;color:var(--noir)}
 .de-r svg{width:50%;height:auto}
-.de.vole{z-index:2;will-change:transform}
+.de.vole{z-index:2}
+.de.vole .de-c{will-change:transform}
 .de.vole .de-f{visibility:hidden}
 .de.vole .de-r{visibility:visible}
 .de.vole .de-r>span{animation:defile .34s steps(8) infinite}
@@ -438,13 +469,19 @@ button.carte:active{transform:translateY(-6px)}
 .souffle{height:7px}
 .souffle i{inset:1px;background:#6FB7FF;transition:transform .4s ease-out}
 @keyframes faible{to{opacity:.45}}
-.compteurs{position:absolute;z-index:3;left:8px;right:8px;top:calc(66px + env(safe-area-inset-top));display:flex;justify-content:space-between;pointer-events:none}
-.compteurs span{display:flex;align-items:baseline;gap:4px;background:var(--noir);padding:5px 9px 3px;font-size:13px;line-height:1;clip-path:var(--petit)}
-.compteurs b{font:800 24px/.9 var(--titre);color:var(--moi);font-variant-numeric:tabular-nums}
-.compteurs .b b{color:#FF7465}
-.compteurs em{color:var(--gris)}
+/* L'entrée : toi en haut, lui en bas, le gala entre les deux ; puis les deux moitiés s'ouvrent sur la cage */
+.entree{position:absolute;inset:0;z-index:8;overflow:hidden;display:grid;grid-template-rows:1fr 1fr}
+.en{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:9px;color:var(--noir);text-align:center;min-width:0}
+.en.moi{background:var(--moi);padding-bottom:34px}
+.en.lui{background:var(--lui);padding-top:34px}
+.en strong{white-space:nowrap}
+.en .niv{background:var(--noir);color:var(--moi)}
+.en .niv.lui{color:#FF7465}
+.en span:not(.niv){font-weight:700;font-size:19px;line-height:1}
+.en-c{position:absolute;left:0;right:0;top:50%;margin-top:-36px;height:72px;background:var(--noir);border:solid var(--blanc);border-width:4px 0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font:800 33px/.9 var(--titre);text-transform:uppercase;white-space:nowrap}
+.en-c small{font:700 15px/1 var(--texte);text-transform:none;color:var(--moi)}
 /* Le mot en travers de l'écran, à la couleur de celui qui en profite */
-.repere{position:absolute;left:0;right:0;top:calc(98px + env(safe-area-inset-top));pointer-events:none;z-index:4}
+.repere{position:absolute;left:0;right:0;top:calc(76px + env(safe-area-inset-top));pointer-events:none;z-index:4}
 .rep{--k:var(--blanc);background:var(--k);color:var(--noir);border:solid var(--noir);border-width:6px 0;padding:10px 12px 8px;text-align:center}
 .rep.j{--k:var(--moi)}
 .rep.r{--k:var(--lui)}
@@ -491,10 +528,28 @@ button.carte:active{transform:translateY(-6px)}
 .suite.v{--s:var(--vert)}
 .choix{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;perspective:900px;padding:8px 7px;margin:0 -7px;background:var(--noir)}
 .choix.n4{grid-template-columns:repeat(2,minmax(0,1fr))}
-.choix.n4 .carte{--art:84px}
-.choix.n4 .carte-i{min-height:176px}
-.carte.laisse{opacity:.3;transition:opacity .2s}
-.carte.prise{transform:translateY(-8px) scale(1.05);z-index:2}
+.choix.n5{grid-template-columns:repeat(6,minmax(0,1fr))}
+.choix.n5 .cel{grid-column:span 2}
+.choix.n5 .cel:nth-child(4){grid-column:2/span 2}
+.choix:is(.n4,.n5) .carte{--art:84px}
+.choix:is(.n4,.n5) .carte-i{min-height:176px}
+.choix.n1{grid-template-columns:min(224px,70%);justify-content:center}
+.choix.n2{grid-template-columns:repeat(2,min(176px,48%));justify-content:center}
+.choix.n1 .carte{--art:176px;--bande:36px}
+.choix.n2 .carte{--art:142px}
+.choix.n1 .carte-i>b{font-size:32px}
+.choix.n1 .carte-t{font-size:17px}
+/* Une carte touchée passe devant, cerclée de blanc ; les autres attendent en retrait */
+.cel{position:relative;display:grid;min-width:0;transition:transform .16s var(--sec),opacity .16s}
+.cel>.carte{width:100%}
+.elu .cel{opacity:.45;transform:scale(.95)}
+.elu .cel.on{opacity:1;transform:translateY(-5px) scale(1.03);z-index:2}
+.cel.on::before{content:'';position:absolute;inset:-4px;background:var(--blanc);clip-path:var(--grand)}
+.choix.pris{position:relative;z-index:6;pointer-events:none}
+/* Le dos d'une carte */
+.dos{position:absolute;inset:0;z-index:1;background:var(--bord);padding:4px;clip-path:var(--grand)}
+.dos>span{height:100%;display:grid;place-items:center;clip-path:var(--grand4);background:repeating-linear-gradient(0deg,transparent 0 11px,rgba(233,230,225,.07) 11px 13px),repeating-linear-gradient(90deg,transparent 0 11px,rgba(233,230,225,.07) 11px 13px),var(--noir2)}
+.dos.vif{background:var(--k)}
 .chif-t{display:flex;justify-content:space-between;gap:10px;margin:-4px 0 4px}
 .chif-t b{font:800 22px/1 var(--titre);text-transform:uppercase;color:var(--moi)}
 .chif-t b+b{color:#FF7465}
@@ -518,16 +573,13 @@ button.carte:active{transform:translateY(-6px)}
 /* Nouveau champion : l'octogone s'ouvre autour de la ceinture */
 .sacre{justify-content:center;gap:14px!important;background:var(--noir);overflow:hidden;max-width:none!important}
 .sacre>*{position:relative;width:100%;max-width:500px;margin-inline:auto}
-.sa-f{position:absolute!important;inset:0;max-width:none!important}
-.sa-f i{position:absolute;left:50%;top:var(--y,40%);width:225vmax;height:225vmax;margin:-112.5vmax;background:color-mix(in srgb,var(--k) calc(18% + 13%*var(--i)),var(--noir));animation:ouvre .9s cubic-bezier(.16,1,.3,1) backwards;animation-delay:calc(var(--i)*70ms);transform:scale(calc(1 - .162*var(--i)))}
-.sa-f i:nth-child(even){background:var(--noir)}
-@keyframes ouvre{from{transform:scale(0)}}
-/* Seize rayons tournent derrière la ceinture, et un éclat passe sur l'or */
-.sa-r{position:absolute!important;left:50%;top:var(--y,40%);width:150vmax!important;height:150vmax;max-width:none!important;margin:-75vmax!important;background:repeating-conic-gradient(rgba(255,255,255,.13) 0 11.25deg,transparent 11.25deg 22.5deg);-webkit-mask-image:radial-gradient(circle,#000 12%,transparent 46%);mask-image:radial-gradient(circle,#000 12%,transparent 46%);animation:tourne 50s linear infinite}
-.lueur{animation:lueur 3.4s 1s ease-in-out infinite both}
-@keyframes lueur{0%{transform:translateX(-150px)}45%,100%{transform:translateX(150px)}}
-.sa-c{max-width:none!important}
-.ceinture-or{width:100%;max-height:46vh;overflow:visible}
+.sacre>.rayons{position:absolute;max-width:none}
+/* Un éclat passe sur l'or : posé par-dessus la plaque, il glisse sans redessiner la ceinture */
+.lueur{position:absolute;left:24.25%;top:6.4%;width:51.5%;aspect-ratio:1;pointer-events:none}
+.lueur i{position:absolute;inset:0 35%;background:rgba(255,255,255,.5);animation:lueur 3.4s 1s ease-in-out infinite both}
+@keyframes lueur{0%{transform:translateX(-300%)}45%,100%{transform:translateX(300%)}}
+.sacre>.sa-c{width:min(100%,78vh);max-width:none;aspect-ratio:400/236}
+.ceinture-or{width:100%;height:100%;overflow:visible}
 .ceinture-or text{font-family:var(--titre);font-weight:800;text-transform:uppercase;fill:var(--noir)}
 .sa-n{background:var(--moi);color:var(--noir);border:solid var(--noir);border-width:7px 0;outline:3px solid var(--moi);text-align:center;padding:14px 10px 10px;display:flex;flex-direction:column;align-items:center;gap:7px}
 .sa-n span{font:800 34px/.9 var(--titre);text-transform:uppercase}
@@ -573,8 +625,10 @@ button.carte:active{transform:translateY(-6px)}
 .departs :disabled{background:var(--noir2);color:#A39B94}
 /* Un contrat : un bloc à part, cerné à la couleur de l'organisation */
 .offres .corps{gap:13px}
-.contrat{background:var(--k);padding:4px;clip-path:var(--grand)}
-.ct{background:var(--noir2);clip-path:var(--grand);display:flex;flex-direction:column;gap:9px;padding:0 9px 11px}
+.contrat{position:relative;background:var(--k);padding:4px;clip-path:var(--grand)}
+.tampon{position:absolute;left:50%;top:50%;translate:-50% -50%;background:var(--blanc);color:var(--noir);font:800 78px/.8 var(--titre);text-transform:uppercase;padding:17px 26px 8px;border:5px solid var(--noir);outline:5px solid var(--blanc);z-index:2}
+.signe .contrat:not(.choisi){opacity:.3;transition:opacity .2s}
+.ct{background:var(--noir2);clip-path:var(--grand4);display:flex;flex-direction:column;gap:9px;padding:0 9px 11px}
 .contrat strong{margin:0 -9px;background:var(--k);color:var(--noir);white-space:nowrap;padding:12px 14px 5px}
 .contrat em.v{color:#5ADB88}
 .contrat em.d{color:#FF7465}
@@ -631,7 +685,7 @@ button.carte:active{transform:translateY(-6px)}
 .lames{position:fixed;inset:0;z-index:50;overflow:hidden}
 .lames i{position:absolute;inset:0;transform:translateX(-101%);will-change:transform}
 .confettis{position:fixed;inset:0;z-index:40;width:100%;height:100%;pointer-events:none}
-.calme .fond canvas,.calme .acc-c,.calme .acc-c .tuile,.calme .carte-i::after,.calme .carte::before,.calme .barre i,.calme .vie .reste,.calme :is(.sa-f i,.sa-r,.lueur){animation:none!important}
+.calme .fond canvas,.calme .acc-c,.calme .acc-c .tuile,.calme .carte-i::after,.calme .carte::before,.calme .barre i,.calme .vie .reste,.calme :is(.lueur i,.carte-n .neuf,.ouv-s>b){animation:none!important}
 .calme .lueur{display:none}
 
 /* Grand écran : les barres prennent la place */
@@ -639,4 +693,9 @@ button.carte:active{transform:translateY(-6px)}
 /* Écran court ou étroit */
 @media (max-height:720px){.regle,.adv-s{display:none}.bx-g,.bx-g i{height:28px}.adv-i{gap:3px}.duel{height:76px}.table-i{padding-top:11px}}
 @media (max-height:700px){.bareme{margin-top:8px}.btn>span{min-height:48px}.v-mot{font-size:min(76px,20vw)}.suite{padding-block:8px}.barre button{height:46px}.carte{--art:92px}.carte-i{min-height:196px}.face-t em{display:inline;margin-left:6px}}
-@media (max-width:374px){.chif li{grid-template-columns:38px 1fr 112px 1fr 38px}.carte-i>b{font-size:23px}.btn>span{font-size:26px}.adv-h em{font-size:15px}.compteurs em,.tab-n small{display:none}}
+/* Cinq cartes sur un petit écran : elles défilent, le bouton reste sous le pouce */
+@media (max-height:760px){.ouv-r:has(.n5){height:100vh;height:100dvh}.ouv-r .n5{flex:0 1 auto;min-height:0;overflow-y:auto;scrollbar-width:none;margin-top:auto}.ouv-r .n5+.btn{margin-bottom:auto}.ouv-r .n5.pris{overflow:visible}}
+@media (max-height:700px){.des:is(.n7,.n8) .de>small,.des:is(.n7,.n8)+.bareme small{display:none}}
+@media (max-height:620px){.de>small{display:none}.des:is(.n7,.n8){padding:0}.des:is(.n7,.n8) .de{--d:50px}.des{gap:5px}.bareme small{display:none}}
+@media (max-width:374px){.chif li{grid-template-columns:38px 1fr 112px 1fr 38px}.carte-i>b{font-size:23px}.btn>span{font-size:26px}.adv-h em{font-size:15px}.tab-n small{display:none}}
+@media (max-width:344px){.adv-c{gap:3px}.adv-c b{font-size:26px}.adv-c small{font-size:12px}.bilans>span{padding-inline:8px 4px}.bilans b{font-size:23px}.bilans .marques{gap:2px}.bilans .marques i{width:14px;height:14px;font-size:12px}}

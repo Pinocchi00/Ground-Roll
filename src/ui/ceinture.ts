@@ -24,6 +24,5 @@ export function ceintureOr(nom: string, couleur: string): string {
     <polygon points="${octo(41)}" fill="${NOIR}"/>
     <path d="M0-30l8.500 19.500 21 1.700-16 13.900 4.900 20.600L0 14.700l-18.400 11 4.900-20.600-16-13.900 21-1.700z" fill="${CLAIR}"/>
     <path d="${coupe(0, 76, 206, 42, 10)}" fill="${NOIR}"/><path d="${coupe(0, 76, 196, 32, 7)}" fill="${CLAIR}"/>
-    <clipPath id="or"><polygon points="${octo(103)}"/></clipPath><g clip-path="url(#or)"><path class="lueur" d="M-30-110h60v220h-60z" fill="#fff" fill-opacity=".5"/></g>
     <text x="0" y="${(76 + px * 0.36).toFixed(1)}" font-size="${px.toFixed(1)}" text-anchor="middle">${nom}</text></svg>`;
 }

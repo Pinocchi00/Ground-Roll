@@ -1,9 +1,10 @@
-import { modele } from '../core/cartes.ts';
 import { AGE_FIN, ORGS } from '../core/donnees.ts';
 import { age, derniers, niveauDe, orgDe, palmares, pro, type Partie, type Suite } from '../core/partie.ts';
-import { centre, $, $$, anime, app, argent, arrivee, badge, bilan, bloc, bouton, carte, claquer, compter, confettis, ecouter, entete, esc, largeur, marques, taille, texteRang, vibrer } from './commun.ts';
+import { centre, $, $$, anime, app, argent, arrivee, badge, bilan, bloc, bouton, claquer, compter, confettis, ecouter, entete, esc, largeur, marques, taille, texteRang, vibrer } from './commun.ts';
 import { ceintureOr } from './ceinture.ts';
+import { boutonChoix, brancherChoix, htmlChoix, retourner } from './choix.ts';
 import { ico } from './icones.ts';
+import { Rayons } from './rayons.ts';
 import { reglages } from './reglages.ts';
 import { jouerAir, jouerSon } from './sons.ts';
 import { filCourant } from './temps.ts';
@@ -43,10 +44,7 @@ export function ecranResultat(p: Partie, suite: (carte: string | null) => void):
       <span class="v-com"><b>${r.methode}</b>${aux ? r.detail : `${r.detail}, round ${r.round} à ${min(r.sec)}`}</span></div>
       <div class="v-qui">${entreDeux(p.identite.nom, b.moi, 'moi')}${entreDeux(a.identite.nom, niveauDe(a), 'lui')}</div></div>
     ${quoi ? `<div class="suite ${quoi[0]}">${quoi[1]}</div>` : ''}
-    ${b.choix.length ? `<div class="tt"><h2>Choisis une carte</h2></div><div class="choix n${b.choix.length}">${b.choix.map((id, k) => {
-      const deja = [...p.main, ...p.reserve].find((c) => c.id === id);
-      return carte({ id, niv: deja ? deja.niv + 1 : 1 }, { attr: `data-a="prendre" data-i="${k}"`, tag: deja ? `Niveau ${deja.niv} → ${deja.niv + 1}` : '' });
-    }).join('')}</div>` : ''}
+    ${b.choix.length ? `<div class="tt"><h2>Choisis une carte</h2></div>${htmlChoix(b.choix, [...p.main, ...p.reserve])}` : ''}
     <div class="bilans arrive">
       <span><small>${pro(p).length ? 'Palmarès pro' : 'Amateur'}</small><b>${bilan(p)}</b>${marques(derniers(p).slice(0, 5))}</span>
       ${p.org ? `<span><small>Rang</small><b class="${r1 < r0 ? 'v' : r1 > r0 ? 'd' : ''}" data-rang>${texteRang(r1)}</b><em>${r1 === r0 ? 'Inchangé' : `${r1 < r0 ? '▲' : '▼'} avant : ${texteRang(r0).toLowerCase()}`}</em></span>` : ''}
@@ -54,49 +52,41 @@ export function ecranResultat(p: Partie, suite: (carte: string | null) => void):
     ${notes ? bloc(notes, { titre: 'Les juges' }) : ''}
     ${bloc(`<div class="chif-t"><b>${esc(p.identite.nom)}</b><b>${esc(a.identite.nom)}</b></div><ul class="chif">${lignes.map(([n, u, v, tu, tv]) => { const m = Math.max(0.001, u + v); return `<li><b class="${u > v ? 'on' : ''}">${tu}</b><span class="g"><i style="width:${(100 * u) / m}%"></i></span><small>${n}</small><span><i style="width:${(100 * v) / m}%"></i></span><b class="${v > u ? 'on' : ''}">${tv}</b></li>`; }).join('')}</ul>`, { titre: 'Stats' })}
     </div>
-    ${b.choix.length ? '' : `<div class="action">${bouton(`Continuer ${ico('fleche', 20)}`, 'data-a="suite"', 'jaune')}</div>`}`;
+    <div class="action">${b.choix.length ? boutonChoix() : bouton(`Continuer ${ico('fleche', 20)}`, 'data-a="suite"', 'jaune')}</div>`;
     arrivee(zone);
     claquer($('.verdict', zone), 1.3);
     claquer($('.v-mot', zone), 2.1);
     anime($('.suite', zone), [{ transform: 'translateX(-110%)' }, { transform: 'none' }], 420, 'cubic-bezier(.2,1.3,.4,1)', 260);
     if (b.suite === 'signature' || b.suite === 'contrats') setTimeout(() => confettis(110), 260);
-    $$('.choix .carte', zone).forEach((c, k) => {
-      const rar = modele(b.choix[k]).rar;
-      jouerSon('carte', 0.5 + k * 0.16, 0.7);
-      anime(c, [{ transform: 'translateY(60px) rotateY(180deg) scale(.7)', opacity: 0 }, { transform: 'none', opacity: 1 }], 480 + rar * 70, 'cubic-bezier(.2,1.3,.4,1)', 480 + k * 160);
-      if (rar >= 4) setTimeout(() => { if (c.isConnected) { jouerSon('legendaire'); rebond2(c); } }, 900 + k * 160);
-    });
+    if (b.choix.length) {
+      $$('.choix .cel', zone).forEach((c, k) => anime(c, [{ transform: 'translateY(70px) scale(.7)', opacity: 0 }, { transform: 'none', opacity: 1 }], 380, 'cubic-bezier(.2,1.3,.4,1)', 380 + k * 80));
+      const devant = brancherChoix(zone, b.choix, suite);
+      void fil.attendre(reglages.effets ? 680 + b.choix.length * 80 : 0).then(() => retourner(zone, b.choix)).then(devant);
+    }
     jouerSon('argent', 0.95);
     void compter($('[data-argent]', zone), p.argent - gain, p.argent, 1100, argent);
     void compter($('[data-gain]', zone), 0, gain, 1100, (n) => `+${argent(n)}`).then(() => claquer($('[data-gain]', zone), 1.35));
     if (r1 !== r0) void fil.attendre(620).then(() => claquer($('[data-rang]', zone), 1.9));
     let fait = false;
-    ecouter(zone, (act, el) => {
-      if (fait || (act !== 'suite' && act !== 'prendre')) return;
+    ecouter(zone, (act) => {
+      if (fait || act !== 'suite') return;
       fait = true;
-      if (act === 'suite') { suite(null); return; }
-      const id = b.choix[Number(el.dataset.i)];
-      $$('.choix .carte', zone).forEach((c) => { if (c !== el) c.classList.add('laisse'); });
-      el.classList.add('prise');
-      el.setAttribute('aria-label', `${modele(id).nom} choisie`);
-      void fil.attendre(460).then(() => suite(id));
+      suite(null);
     });
   }
 }
-const rebond2 = (el: Element): void => claquer(el, 1.12);
 
 /** La ceinture : l'octogone s'ouvre, la plaque tombe, ton nom avec. Un seul toucher pour continuer. */
 function couronner(p: Partie, apres: () => void): void {
   const zone = app(), org = orgDe(p), [v, d] = palmares(p), n = p.ceintures.length;
   zone.className = 'sacre';
   zone.style.setProperty('--k', org.couleur);
-  zone.innerHTML = `<div class="sa-f" aria-hidden="true">${Array.from({ length: 6 }, (_, i) => `<i class="octr" style="--i:${i}"></i>`).join('')}</div>
-    <div class="sa-r" aria-hidden="true"></div><div class="sa-c">${ceintureOr(org.nom, org.couleur)}</div>
+  zone.innerHTML = `<canvas class="rayons" aria-hidden="true"></canvas><div class="sa-c">${ceintureOr(org.nom, org.couleur)}<span class="lueur octr" aria-hidden="true"><i></i></span></div>
     <div class="sa-n"><span>Nouveau champion</span><strong style="${taille(p.identite.nom, 96, largeur() - 60)}">${esc(p.identite.nom)}</strong><em>« ${esc(p.identite.surnom)} »</em></div>
     <div class="bilans"><span><small>Palmarès pro</small><b>${v}-${d}</b></span><span><small>Ceintures</small><b>${n} sur ${ORGS.length - 1}</b></span><span><small>Niveau</small><b>${p.bilan!.moi}</b></span></div>
     <div class="action">${bouton(`Continuer ${ico('fleche', 20)}`, 'data-a="sacre"', 'jaune')}</div>`;
   // L'octogone s'ouvre autour de la ceinture, où qu'elle tombe sur cet écran.
-  zone.style.setProperty('--y', `${centre($('.sa-c', zone))[1]}px`);
+  new Rayons($<HTMLCanvasElement>('.rayons', zone), org.couleur, () => centre($('.sa-c', zone))[1]);
   anime($('.sa-c', zone), [{ transform: 'scale(3.4)', opacity: 0 }, { transform: 'scale(.94)', opacity: 1, offset: 0.75 }, { transform: 'none', opacity: 1 }], 620, 'cubic-bezier(.5,0,.4,1)', 250);
   anime($('.sa-n', zone), [{ transform: 'scaleX(.2)', opacity: 0 }, { transform: 'none', opacity: 1 }], 480, 'cubic-bezier(.16,1,.3,1)', 900);
   anime($('.sacre .bilans'), [{ transform: 'translateY(40px)', opacity: 0 }, { transform: 'none', opacity: 1 }], 420, undefined, 1200);

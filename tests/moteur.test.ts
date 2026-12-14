@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { lireDes, points, proposerGarde } from '../src/core/camp.ts';
-import { effets, MODELES, NIV_MAX, poidsRarete, RARETES, sansEffet, texteCarte, tirerCartes, valeur } from '../src/core/cartes.ts';
+import { effets, modele, MODELES, NIV_MAX, poidsRarete, RARETES, sansEffet, texteCarte, tirerCartes, valeur } from '../src/core/cartes.ts';
 import { chances, combattre, suivre, type Combattant, type Cote, type Position } from '../src/core/combat.ts';
 import { COULEURS, ORGS, STATS, STYLES } from '../src/core/donnees.ts';
 
@@ -49,6 +49,8 @@ describe('les cartes', () => {
       expect(new Set(l).size).toBe(4);
       expect(l.some((id) => pleines.some((c) => c.id === id))).toBe(false);
     }
+    // Trois cartes proposées, trois familles : rien que des communes, il y a quand même un choix à faire.
+    for (let s = 1; s < 200; s++) expect(new Set(tirerCartes({ s }, 3, [1, 0, 0, 0, 0, 0], []).map((id) => modele(id).fam)).size).toBe(3);
     expect(tirerCartes({ s: 1 }, 3, poids, MODELES.map((m) => ({ id: m.id, niv: m.max })))).toEqual([]);
   });
 });

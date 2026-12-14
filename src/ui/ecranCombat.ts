@@ -1,7 +1,8 @@
 import { suivre, type Cote, type Fait, type Position } from '../core/combat.ts';
 import { niveauDe, orgDe, rounds, type Identite, type Partie } from '../core/partie.ts';
-import { $, $$, app, bilan, claquer, confettis, esc, largeur, taille, vibrer } from './commun.ts';
+import { $, $$, anime, app, badge, bilan, claquer, confettis, esc, largeur, taille, vibrer } from './commun.ts';
 import { Arene } from './arene.ts';
+import { ENJEUX } from './ecranHub.ts';
 import { ico } from './icones.ts';
 import { garderReglages, reglages } from './reglages.ts';
 import { jouerSon, salle, sonDuFait } from './sons.ts';
@@ -19,7 +20,7 @@ function raconter(f: Fait, noms: [string, string], total: number): Scene {
   switch (f.t) {
     case 'round': return { texte: f.n === 1 ? 'C’est parti !' : 'Ça repart !', duree: 900, grand: { mot: `Round ${f.n}`, sous: f.n === total ? 'Dernier round' : `sur ${total}` } };
     case 'coup': return f.touches
-      ? { texte: f.fort ? `${a} touche fort : ${f.nom.toLowerCase()}` : f.lances > 1 ? `${a} : ${f.touches} sur ${f.lances}` : `${f.nom} de ${a}`, duree: f.fort ? 360 : 190 }
+      ? { texte: f.fort ? `${a} touche fort : ${f.nom.toLowerCase()}` : f.touches > 1 ? `${a} enchaîne : ${f.nom.toLowerCase()}` : `${a} place : ${f.nom.toLowerCase()}`, duree: f.fort ? 360 : 190 }
       : { texte: f.pos === 'debout' ? `${b} esquive tout` : `${b} se protège`, duree: 190 };
     case 'knockdown': return { texte: `${b} va au sol !`, duree: 1200, grand: { mot: 'Knockdown', sous: f.nom, pour: f.q } };
     case 'ralenti': return { texte: `${a} ralentit, ses jambes lâchent`, duree: 750 };
@@ -56,7 +57,6 @@ export async function ecranCombat(p: Partie): Promise<void> {
   app().className = 'combat';
   app().innerHTML = `<canvas class="arene" role="img" aria-label="La cage vue du dessus"></canvas><i class="eclair" aria-hidden="true"></i>
     <div class="haut"><div class="tab">${camp(p.identite, avantMoi, b.moi, 0)}<div class="tab-h"><b>5:00</b><span>R1</span></div>${camp(a.identite, `${a.v}-${a.d}`, niveauDe(a), 1)}</div></div>
-    <div class="compteurs" aria-hidden="true">${[0, 1].map((q) => `<span class="${q ? 'b' : 'a'}"><b>0</b><small>touchés</small><em></em></span>`).join('')}</div>
     <div class="repere" aria-live="polite"></div>
     <div class="bas"><div class="recit" role="status"></div>
       <div class="pied"><div class="notes">${Array.from({ length: nbRounds }, (_, i) => `<span><small>R${i + 1}</small><b></b></span>`).join('')}</div><button data-c="vite" aria-pressed="${reglages.vite}" aria-label="Vitesse double">×2</button><button data-c="passer" aria-label="Passer le combat">${ico('fleche', 17)}${ico('fleche', 17)}</button></div></div>`;
@@ -68,7 +68,7 @@ export async function ecranCombat(p: Partie): Promise<void> {
   addEventListener('resize', cadrer);
   const arreter = chaqueImage((ms) => { if (zone.isConnected) arene.image(ms * Math.min(2, fil.vitesse)); else { arreter(); removeEventListener('resize', cadrer); } });
 
-  const vies = $$('.vie', zone), souffles = $$('.souffle', zone), compteurs = $$('.compteurs > span', zone), repere = $('.repere', zone), recit = $('.recit', zone), chrono = $('.tab-h b', zone), tour = $('.tab-h span', zone), notes = $$('.notes > span', zone);
+  const vies = $$('.vie', zone), souffles = $$('.souffle', zone), repere = $('.repere', zone), recit = $('.recit', zone), chrono = $('.tab-h b', zone), tour = $('.tab-h span', zone), notes = $$('.notes > span', zone);
   const regler = (): void => { fil.vitesse = reglages.vite ? 1.8 : 1; };
   regler();
   let passe = false;
@@ -83,15 +83,10 @@ export async function ecranCombat(p: Partie): Promise<void> {
   });
 
   let pos: Position = 'debout', dessus: Cote = 0, round = 1, derniere = 0, avant: readonly [number, number] = [1, 1];
-  const touches = [0, 0], lances = [0, 0];
   const montrerVie = (q: Cote, x: number): void => {
     vies[q].style.setProperty('--v', String(x));
     vies[q].classList.toggle('faible', x < 0.3);
     vies[q].setAttribute('aria-valuenow', String(Math.round(x * 100)));
-  };
-  const compter = (q: Cote): void => {
-    $('b', compteurs[q]).textContent = String(touches[q]);
-    $('em', compteurs[q]).textContent = `sur ${lances[q]}`;
   };
   /** L'enchaînement, coup après coup : chacun part, touche ou manque, et retire sa part de vie. */
   async function enchainer(f: Fait & { t: 'coup' }): Promise<void> {
@@ -100,23 +95,43 @@ export async function ecranCombat(p: Partie): Promise<void> {
     for (let i = 0; i < l; i++) {
       // Les coups qui touchent se répartissent dans l'enchaînement ; un coup fort le conclut.
       const touche = f.fort ? l - i <= reste : Math.floor(((i + 1) * f.touches) / l) > Math.floor((i * f.touches) / l), dernier = touche && reste === 1;
-      lances[f.q]++;
       arene.frapper(f.q, touche, f.fort && dernier);
       if (touche) {
         reste--;
-        touches[f.q]++;
         const part = f.fort ? (dernier ? 0.6 + 0.4 / f.touches : 0.4 / f.touches) : 1 / f.touches;
         vu = dernier ? f.vie[c] : vu - perte * part;
         montrerVie(c, vu);
         arene.degats(c, perte * part * 100, f.fort && dernier);
       }
-      compter(f.q);
       if (!passe) jouerSon(touche ? (f.fort && dernier ? `fort${i % 2 as 0 | 1}` : `coup${(f.sec + i) % 3 as 0 | 1 | 2}`) : 'esquive', 0, touche ? 1 : 0.5);
       if (f.fort && dernier) { claquer(vies[c], 1.12); vibrer(30); }
       await fil.attendre(l > 1 ? 125 : 210);
     }
   }
+  /** Les deux noms se percutent, puis l'écran s'ouvre sur la cage. Un toucher passe. */
+  async function presenter(): Promise<void> {
+    const moitie = (i: Identite, pal: string, niv: number, qui: 'moi' | 'lui'): string => `<div class="en ${qui}">${badge(niv, qui, 66)}<strong style="${taille(i.nom, 100, largeur() - 36)}">${esc(i.nom)}</strong><span>« ${esc(i.surnom)} », ${pal}</span></div>`;
+    const e = document.createElement('div'), enjeu = ENJEUX[a.genre], gala = `${org.soiree} ${p.carriere.length}`;
+    e.className = 'entree';
+    e.setAttribute('aria-hidden', 'true');
+    e.innerHTML = `${moitie(p.identite, avantMoi, b.moi, 'moi')}${moitie(a.identite, `${a.v}-${a.d}`, niveauDe(a), 'lui')}<div class="en-c"><span style="${taille(gala, 33, largeur() - 24)}">${gala}</span>${enjeu ? `<small>${enjeu}</small>` : ''}</div>`;
+    zone.append(e);
+    e.addEventListener('pointerdown', () => { fil.vitesse = 8; }, { once: true });
+    const [moi, lui, bande] = [...e.children], coup = 'cubic-bezier(.5,0,.9,.6)', x = (n: number): Keyframe => ({ transform: `translateX(${n}%)` });
+    anime(moi, [x(-101), x(0)], 260, coup, 240);
+    anime(lui, [x(101), x(0)], 260, coup, 240);
+    anime(bande, [{ transform: 'scaleY(0)' }, { transform: 'scaleY(1.25)', offset: 0.6 }, { transform: 'none' }], 220, 'ease-out', 480);
+    await fil.attendre(500);
+    vibrer(50);
+    for (const n of $$('strong, .niv', e)) claquer(n, 1.25);
+    await fil.attendre(enjeu ? 1150 : 850);
+    const partir = (el: Element, fin: string, ms: number): Promise<unknown> => el.animate([{ transform: 'none' }, { transform: fin }], { duration: ms / fil.vitesse, easing: 'cubic-bezier(.6,0,.9,.5)', fill: 'forwards' }).finished;
+    await Promise.all([partir(bande, 'scaleY(0)', 140), partir(moi, 'translateY(-101%)', 300), partir(lui, 'translateY(101%)', 300)]);
+    e.remove();
+    regler();
+  }
   salle(true);
+  if (reglages.effets) await presenter();
   for (const f of b.resultat.faits) {
     const son = f.t === 'coup' ? null : sonDuFait(f);
     if (son && (!passe || f.t === 'fin')) jouerSon(son);

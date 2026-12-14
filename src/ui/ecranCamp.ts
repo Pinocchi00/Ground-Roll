@@ -25,7 +25,7 @@ export function ecranCamp(p: Partie, sauver: () => void, suite: () => void): voi
     <div class="duel arrive">${cote2(p.identite.nom, bilan(p), monNiveau(p), 'moi')}${cote2(a.identite.nom, `${a.v}-${a.d}`, niveauDe(a), 'lui')}
       <div class="chances"><i></i><span><b data-ch>…</b><small></small></span></div></div>
     <div class="trou arrive"></div><div class="annonce" aria-live="polite"></div>
-    <div class="table arrive"><div class="table-i"><div class="des n${n}">${c.des.map((f, i) => `<button class="de" data-a="de" data-i="${i}">${BANDE}${face(f)}<i class="de-g octr" aria-hidden="true"></i></button>`).join('')}</div>
+    <div class="table arrive"><div class="table-i"><div class="des n${n}">${c.des.map((f, i) => `<button class="de" data-a="de" data-i="${i}"><span class="de-c"><i class="de-g octr" aria-hidden="true"></i>${BANDE}${face(f)}</span><small></small></button>`).join('')}</div>
       <div class="bareme" role="img" aria-label="Un dé rapporte 1 point, deux pareils 3, trois 6, quatre 10, cinq 15">${Array.from({ length: Math.max(5, n) }, (_, i) => `<span data-n="${i + 1}"><small>×${i + 1}</small><b>+${points(i + 1)}</b></span>`).join('')}</div></div></div>
     <div class="action deux"></div>`;
   const roue = new Roue(statsVues(p, avant), a.stats, monNiveau(p));
@@ -39,6 +39,7 @@ export function ecranCamp(p: Partie, sauver: () => void, suite: () => void): voi
   const direDe = (el: HTMLElement, i: number): void => {
     el.classList.toggle('garde', c.garde[i]);
     el.setAttribute('aria-pressed', String(c.garde[i]));
+    $('small', el).textContent = c.garde[i] ? 'Gardé' : 'Relance';
     el.setAttribute('aria-label', `${STATS[c.des[i]].nom}, ${c.garde[i] ? 'gardé' : 'à relancer'}`);
   };
   function boutons(): void {
@@ -57,19 +58,17 @@ export function ecranCamp(p: Partie, sauver: () => void, suite: () => void): voi
     $('.chances', zone).style.setProperty('--x', `${x * 100}%`);
     if (anim && Math.abs(x - de) > 0.015) rebond($('.chances span', zone), x > de ? 1.3 : 0.85);
   }
-  const marquer = (): void => {
-    const gros = Math.max(...gainsCamp(p).map((g) => g.n));
-    $$('.de', zone).forEach(direDe);
-    $$('.bareme span', zone).forEach((s) => s.classList.toggle('on', Number(s.dataset.n) === gros));
-  };
+  /** Le barème s'allume sur le plus gros groupe. */
+  const allumer = (gros: number): void => $$('.bareme span', zone).forEach((s) => s.classList.toggle('on', Number(s.dataset.n) === gros));
   /** Où sont les dés et les cases de la roue : lu une seule fois par lancer, quand rien ne bouge encore. */
   type Places = { des: [number, number][]; roue: [number, number][] };
-  const reperer = (): Places => ({ des: $$('.de', zone).map(centre), roue: STATS.map((_, i) => centre(roue.place(i))) });
+  const reperer = (): Places => ({ des: $$('.de-c', zone).map(centre), roue: STATS.map((_, i) => centre(roue.place(i))) });
   /** Les points sautent des dés vers la roue, groupe par groupe, le plus gros d'abord. Sans `ou`, tout se pose d'un coup. */
   async function compterPoints(ou: Places | null): Promise<void> {
     const moment = ++tour, g = gainsCamp(p), apres = statsApresCamp(p), calcul = calculerCote(p, a, apres), de = [...avant];
     if (perte) apres.forEach((v, i) => { const gain = g.find((y) => y.stat === i)?.points ?? 0; de[i] = Math.max(1, v - gain); });
-    marquer();
+    $$('.de', zone).forEach(direDe);
+    allumer(Math.max(...g.map((y) => y.n)));
     viser(ou ? de : apres);
     if (!ou) { const x = await calcul; if (moment === tour) montrerChance(x, false); return; }
     const els = $$('.de', zone), gros = [...g].sort((x, y) => y.n - x.n || y.points - x.points)[0];
@@ -81,7 +80,7 @@ export function ecranCamp(p: Partie, sauver: () => void, suite: () => void): voi
     }
     await Promise.all(g.map(async (y, k) => {
       const sources = els.filter((_, i) => c.des[i] === y.stat);
-      sources.forEach((s) => rebond($('.de-f', s), 1.12 + y.n * 0.05));
+      sources.forEach((s) => rebond($('.de-c', s), 1.12 + y.n * 0.05));
       await voler(ou.des[c.des.indexOf(y.stat)], ou.roue[y.stat], `+${y.points}`, COULEURS[y.stat], k * 110);
       if (moment !== tour) return;
       jouerSon('jeton');
@@ -118,7 +117,7 @@ export function ecranCamp(p: Partie, sauver: () => void, suite: () => void): voi
         poser(i);
         els[i].classList.remove('garde');
         els[i].classList.add('vole');
-        els[i].animate([
+        $('.de-c', els[i]).animate([
           { transform: `rotate(${sens * 620}deg) scale(1.16)`, easing: 'cubic-bezier(.2,.7,.4,1)' },
           { transform: `translateY(-64px) rotate(${sens * 330}deg) scale(1.2)`, offset: 0.34, easing: 'cubic-bezier(.6,0,.8,.4)' },
           { transform: `rotate(${sens * 130}deg) scale(1.08)`, offset: 0.64, easing: 'cubic-bezier(.2,.7,.4,1)' },
@@ -126,13 +125,16 @@ export function ecranCamp(p: Partie, sauver: () => void, suite: () => void): voi
           { transform: 'none' },
         ], { duration: duree / fil.vitesse });
         await fil.attendre(duree);
+        // Le dé se pose avec son contour : on voit tout de suite s'il est gardé, sans attendre les autres.
         els[i].classList.remove('vole');
+        direDe(els[i], i);
         const n = poses.filter((f) => f === c.des[i]).length;
         poses.push(c.des[i]);
-        claquer($('.de-f', els[i]), 1.35);
+        allumer(Math.max(...poses.map((f) => poses.filter((y) => y === f).length)));
+        claquer($('.de-c', els[i]), 1.35);
         jouerSon(note(i));
         vibrer(n ? 28 : 8);
-        if (n) els.forEach((e, j) => { if (j !== i && c.des[j] === c.des[i] && !e.classList.contains('vole')) rebond($('.de-f', e), 1.14 + n * 0.08); });
+        if (n) els.forEach((e, j) => { if (j !== i && c.des[j] === c.des[i] && !e.classList.contains('vole')) rebond($('.de-c', e), 1.14 + n * 0.08); });
       }));
     } else aller.forEach((i, k) => { poser(i); jouerSon(note(i), k * 0.08); });
     zone.classList.remove('roule');
@@ -145,14 +147,15 @@ export function ecranCamp(p: Partie, sauver: () => void, suite: () => void): voi
   }
 
   ecouter(zone, (act, el) => {
-    if (occupe) return;
+    // Pendant le lancer, un dé déjà posé se choisit ; le reste attend.
+    if (occupe && (act !== 'de' || el.classList.contains('vole'))) return;
     if (act === 'de') {
       const i = Number(el.dataset.i);
       c.garde[i] = !c.garde[i];
       sauver();
       direDe(el, i);
-      rebond($('.de-f', el), 1.1);
-      boutons();
+      rebond($('.de-c', el), 1.1);
+      if (!occupe) boutons();
     } else if (act === 'relancer') {
       const quels = c.garde.map((g) => !g);
       if (relancer(p)) { const ou = reperer(); sauver(); boutons(); void rouler(quels, ou); }

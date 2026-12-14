@@ -1,12 +1,12 @@
 import { POINTS_COACH } from '../core/camp.ts';
-import { MODELES, modele, pleine, RARETES, texteCarte, type Carte } from '../core/cartes.ts';
+import { MODELES, pleine, RARETES, type Carte } from '../core/cartes.ts';
 import { AGE_FIN, DEFAITES_FIN, DEFAITES_RENVOI, NB_DES, niveau, ORGS, PLACES, STATS, style, VICTOIRES_AMATEUR } from '../core/donnees.ts';
 import {
   age, bourseDe, butinMin, choisirAdversaire, classement, COACH_MAX, declin, defaitesDeSuite, dernierCombat, derniers, equiper, menaceRenvoi, monNiveau, nbDes, nbRelances, niveauDe, orgDe, ouvrirPack, pack, PACKS,
   payerCoach, poidsPack, prendreCarte, prixCoach, prixPack, prixReserve, prixVente, pro, raccrocher, ranger, rangApres, rangTitre, rounds, statsVues, titreOuvert, vendre, vendreReserve, type Adversaire, type Pack, type Partie, type Rival,
 } from '../core/partie.ts';
 import {
-  $, $$, anime, app, argent, arrivee, badge, bilan, bloc, bouton, carte, claquer, confettis, ecouter, entete, esc, fenetre, largeur, marques, nb, pourcent, rarete, rebond, taille, tailleTitre, texteRang, vibrer,
+  $, $$, anime, app, argent, arrivee, badge, bilan, bloc, bouton, carte, claquer, ecouter, effet, entete, esc, fenetre, largeur, marques, nb, pourcent, rarete, rebond, taille, tailleTitre, texteRang, vibrer,
 } from './commun.ts';
 import { Barres } from './barres.ts';
 import { calculerCote, coteConnue } from './cotes.ts';
@@ -14,7 +14,7 @@ import { ceintures, chiffresCarriere, courbe, histoire, listeSucces } from './ec
 import { ico, icoStat, tuile, type Icone } from './icones.ts';
 import { reglages } from './reglages.ts';
 import { Roue } from './roue.ts';
-import { jouerSon } from './sons.ts';
+import { ouvrirSachet } from './ouverture.ts';
 
 type Onglet = 'combat' | 'salle' | 'cartes' | 'fiche';
 const ONGLETS: readonly [Onglet, string][] = [['combat', 'Combat'], ['salle', 'Salle'], ['cartes', 'Cartes'], ['fiche', 'Fiche']];
@@ -23,7 +23,7 @@ const ONGLETS: readonly [Onglet, string][] = [['combat', 'Combat'], ['salle', 'S
 export const cote = (c: number): [string, string] => (c >= 0.62 ? ['Favori', 'v'] : c >= 0.42 ? ['Serré', ''] : ['Outsider', 'd']);
 /** Ce qu'on voit sur chaque pack : une enseigne pour les familles, une icône pour les autres. */
 const SCEAUX: Record<string, number | Icone> = { club: 'salle', pro: 'combat', champion: 'ceinture', frappe: 0, sol: 4, physique: 6, camp: 'de', affaires: 'piece', mystere: 'mystere', mythe: 'flamme' };
-const ENJEUX = { normal: '', titre: 'Ceinture', defense: 'Défense', principal: 'Combat principal', revanche: 'Revanche' } as const;
+export const ENJEUX = { normal: '', titre: 'Ceinture', defense: 'Défense', principal: 'Combat principal', revanche: 'Revanche' } as const;
 
 export function ecranHub(p: Partie, sauver: () => void, jouer: () => void): void {
   let onglet = 'combat' as Onglet, choix = 0, vu: Onglet = onglet;
@@ -158,7 +158,7 @@ export function ecranHub(p: Partie, sauver: () => void, jouer: () => void): void
   function voirCarte(z: 'main' | 'reserve', i: number): void {
     const c: Carte = p[z][i], suivante = pleine(c) ? null : { id: c.id, niv: c.niv + 1 };
     const pleinDeck = p.main.length >= PLACES;
-    const f = fenetre(`<div class="vc">${carte(c)}<p>${suivante ? `<b>Niveau ${suivante.niv}</b>${texteCarte(suivante)}` : '<b>Niveau maximum</b>'}</p>
+    const f = fenetre(`<div class="vc">${carte(c)}<p>${suivante ? `<b>Niveau ${suivante.niv}</b>${effet(suivante)}` : '<b>Niveau maximum</b>'}</p>
       <div class="vc-a">${bouton(`<span>Vendre<small>${argent(prixVente(p, c))}</small></span>`, 'data-v="vendre"')}${z === 'main' ? bouton('<span>Retirer<small>Va dans ta réserve</small></span>', 'data-v="ranger"') : bouton(`<span>Poser<small>Dans ton deck</small></span>`, `data-v="${pleinDeck ? 'choisir' : 'mettre'}"`, 'jaune')}</div><button class="lien" data-v="fermer">Fermer</button></div>`);
     f.el.addEventListener('click', (e) => {
       const b = (e.target as HTMLElement).closest<HTMLElement>('[data-v]');
@@ -204,44 +204,14 @@ export function ecranHub(p: Partie, sauver: () => void, jouer: () => void): void
         return `<li>${tuile(i, 42)}<span><b>${s.nom}</b><em class="nv">Niv ${n}/${COACH_MAX}</em><small>${x === null ? '' : '▲ '}+${(x === null ? n : n + 1) * POINTS_COACH} à chaque camp où ce dé sort</small></span>${x === null ? '<em class="max">Maximum</em>' : `<button class="btn petit ${p.argent >= x ? 'jaune' : ''}" data-a="coach" data-i="${i}" ${p.argent < x ? 'disabled' : ''} aria-label="Entraîneur ${s.nom}, ${argent(x)}"><span>${argent(x)}</span></button>`}</li>`;
       }).join('')}</ul>`, { titre: 'Entraîneurs' })}`;
   }
-  /** Le pack se déchire, ses cartes se retournent une à une, et tu en gardes une. */
   function montrerTirage(neuf: boolean): void {
-    const t = p.tirage!, x = pack(t.pack), tout = [...p.main, ...p.reserve];
-    const f = fenetre(`<div class="ouv" style="--k:${x.couleur}"><h2>${t.choix.length > 1 ? 'Gardes-en une' : x.nom}</h2><div class="ouv-c n${t.choix.length}">${t.choix.map((id) => {
-      const deja = tout.find((c) => c.id === id);
-      return carte({ id, niv: deja ? deja.niv + 1 : 1 }, { attr: `data-v="${id}"`, tag: deja ? `Niveau ${deja.niv} → ${deja.niv + 1}` : '' });
-    }).join('')}</div><div class="ouv-p" aria-hidden="true">${['haut-p', 'bas-p'].map((c) => `<div class="${c}"><div class="pack geant">${sachet(x, 104)}</div></div>`).join('')}</div></div>`, { bloquee: true, cls: t.choix.length > 3 ? 'large' : '' });
-    const l = $$('.carte', f.el), boite = $('.ouv-p', f.el);
-    let pret = !neuf || !reglages.effets;
-    if (pret) boite.remove();
-    else {
-      jouerSon('caisse');
-      // Il tremble, puis sa bande du haut s'arrache et le sachet tombe.
-      boite.animate([0, -4, 5, -6, 7, -8, 8, 0].map((d, k) => ({ transform: `translateX(${d}px) scale(${1 + k * 0.012})` })), { duration: 620, easing: 'ease-in' });
-      $('.haut-p', boite).animate([{ transform: 'none', opacity: 1 }, { transform: 'translate(46px,-190px) rotate(24deg)', opacity: 0 }], { duration: 420, delay: 620, fill: 'forwards', easing: 'cubic-bezier(.2,.7,.4,1)' });
-      void $('.bas-p', boite).animate([{ transform: 'none', opacity: 1 }, { transform: 'translateY(-14px) scale(1.06)', opacity: 1, offset: 0.3 }, { transform: 'translateY(240px) scale(.9)', opacity: 0 }], { duration: 460, delay: 620, fill: 'forwards', easing: 'ease-in' }).finished.then(() => boite.remove());
-      l.forEach((c, k) => {
-        const rar = modele(t.choix[k]).rar, retard = 760 + k * 340, duree = 480 + rar * 90;
-        anime(c, [{ transform: 'rotateY(180deg) scale(.6)', opacity: 0 }, { transform: 'rotateY(90deg) scale(1.1)', opacity: 1, offset: 0.55 }, { transform: 'none', opacity: 1 }], duree, 'cubic-bezier(.2,.9,.2,1)', retard);
-        jouerSon('carte', (retard + duree * 0.5) / 1000);
-        setTimeout(() => {
-          if (!c.isConnected) return;
-          if (rar >= 4) { jouerSon('legendaire'); confettis(60 + rar * 20); vibrer([30, 40, 80]); }
-          if (rar >= 3) rebond(c, 1.18);
-          if (k === l.length - 1) pret = true;
-        }, retard + duree * 0.8);
-      });
-    }
-    let fait = false;
-    f.el.addEventListener('click', (e) => {
-      const b = (e.target as HTMLElement).closest<HTMLElement>('[data-v]');
-      if (!b || !pret || fait) return;
-      fait = true;
-      l.forEach((c) => c.classList.add(c === b ? 'prise' : 'laisse'));
-      const ajout = prendreCarte(p, b.dataset.v!);
+    const t = p.tirage!, x = pack(t.pack);
+    ouvrirSachet({ nom: x.nom, couleur: x.couleur, sachet: sachet(x, 104), choix: t.choix, deck: [...p.main, ...p.reserve], neuf, prendre: (id) => {
+      const ajout = prendreCarte(p, id);
       sauver();
-      setTimeout(() => { f.fermer(); if (ajout === 'reserve') onglet = 'cartes'; peindre(); }, reglages.effets ? 420 : 0);
-    });
+      if (ajout === 'reserve') onglet = 'cartes';
+      peindre();
+    } });
   }
   function voirTaux(): void {
     const l = [...PACKS.map((x) => x.id), ...p.rayon].map(pack);

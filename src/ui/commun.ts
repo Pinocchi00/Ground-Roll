@@ -1,4 +1,4 @@
-import { COULEURS, NON_CLASSE, type Stats } from '../core/donnees.ts';
+import { COULEURS, NON_CLASSE, STATS, type Stats } from '../core/donnees.ts';
 import { affiche } from './affiches.ts';
 import { modele, RARETES, texteCarte, type Carte, type Rarete } from '../core/cartes.ts';
 import { palmares, type Issue, type Partie } from '../core/partie.ts';
@@ -38,11 +38,14 @@ export const extremes = (s: Stats): [number, number] => [s.indexOf(Math.max(...s
 /** Une rareté, écrite sur sa couleur. */
 export const rarete = (r: Rarete, suite = ''): string => `<span class="rar" style="--k:${RARETES[r].couleur}">${ico('cartes', 15, RARETES[r].couleur)}${RARETES[r].nom}${suite}</span>`;
 
+const STAT = new RegExp(`\\b(${STATS.map((s) => s.nom).join('|')})\\b`, 'g');
+/** L'effet d'une carte, chaque statistique écrite à sa couleur : trois cartes grises ne se ressemblent plus. */
+export const effet = (c: Carte): string => texteCarte(c).replace(STAT, (nom) => `<b style="--s:${COULEURS[STATS.findIndex((s) => s.nom === nom)]}">${nom}</b>`);
 /** Une carte à jouer : le tour, l'affiche et le bandeau du bas ont la couleur de sa rareté. Le niveau est écrit. */
 export function carte(c: Carte, o: { attr?: string; cls?: string; tag?: string } = {}): string {
   const m = modele(c.id), balise = o.attr ? 'button' : 'div';
-  return `<${balise} class="carte r${m.rar} ${o.cls ?? ''}" style="--k:${RARETES[m.rar].couleur}" ${o.attr ?? ''}><span class="carte-i">${affiche(c.id, m.rar)}
-    <b>${m.nom}</b><span class="carte-t">${texteCarte(c)}</span><span class="carte-b">${RARETES[m.rar].nom}</span>${o.tag ? `<span class="carte-tag">${o.tag}</span>` : `<span class="carte-n">Niv ${c.niv}/${m.max}</span>`}</span></${balise}>`;
+  return `<${balise} class="carte r${m.rar} ${o.cls ?? ''}" style="--k:${RARETES[m.rar].couleur}" ${o.attr ?? ''}><span class="carte-i">${affiche(c.id, m.rar)}<span class="carte-n" role="img" aria-label="Niveau ${c.niv} sur ${m.max}">${Array.from({ length: m.max }, (_, i) => `<i class="${i < c.niv ? 'on' : ''}${o.tag && i === c.niv - 1 ? ' neuf' : ''}"></i>`).join('')}</span>${o.tag ? `<span class="carte-tag">${o.tag}</span>` : ''}
+    <b>${m.nom}</b><span class="carte-t">${effet(c)}</span><span class="carte-b">${RARETES[m.rar].nom}</span></span></${balise}>`;
 }
 
 // ---- Le mouvement ----

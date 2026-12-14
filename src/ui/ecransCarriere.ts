@@ -5,11 +5,12 @@ import {
 } from '../core/partie.ts';
 import type { Hasard } from '../core/rng.ts';
 import { DEPARTS, SUCCES, type Succes } from '../core/succes.ts';
-import { $, $$, anime, app, argent, arrivee, badge, bilan, bloc, bouton, centrerFond, claquer, confettis, ecouter, entete, esc, fenetre, largeur, marques, nb, pourcent, taille, texteRang } from './commun.ts';
+import { $, $$, anime, app, argent, arrivee, badge, bilan, bloc, bouton, centrerFond, claquer, confettis, ecouter, entete, esc, fenetre, largeur, marques, nb, pourcent, taille, texteRang, vibrer } from './commun.ts';
 import { Barres } from './barres.ts';
 import { ico, tuile } from './icones.ts';
 import { reglages } from './reglages.ts';
-import { jouerSon } from './sons.ts';
+import { jouerAir, jouerSon } from './sons.ts';
+import { filCourant } from './temps.ts';
 
 export function ecranAccueil(p: Partie | null, nouvelle: () => void, reprendre: () => void): void {
   const z = app();
@@ -104,7 +105,21 @@ export function ecranOffres(p: Partie, signer: (org: number, c: Clause) => void,
       jouerSon(ok ? 'progres' : 'echappe');
       if (ok) confettis(50);
     }
-    if (a === 'signer') { fait = true; signer(org, choix.get(org)!); }
+    if (a === 'signer') {
+      fait = true;
+      jouerAir('signature');
+      const suite = (): void => signer(org, choix.get(org)!);
+      if (!reglages.effets) { suite(); return; }
+      // Le tampon claque sur le contrat choisi, les autres s'effacent.
+      const c = $(`[data-org="${org}"]`, z);
+      z.classList.add('signe');
+      c.classList.add('choisi');
+      c.insertAdjacentHTML('beforeend', '<span class="tampon" role="status">Signé</span>');
+      claquer($('.tampon', c), 3.4);
+      anime(c, [0, 0, 5, -3, 1, 0].map((y) => ({ transform: `translateY(${y}px)` })), 360, 'linear');
+      vibrer([0, 160, 50]);
+      void filCourant().attendre(720).then(suite);
+    }
     if (a === 'rester') { fait = true; rester(); }
   });
 }
