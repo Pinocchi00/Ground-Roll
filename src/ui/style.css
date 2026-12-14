@@ -113,6 +113,7 @@ b.d{color:#FF7465}
 .rar{display:inline-flex;align-items:center;gap:4px;background:var(--k);color:var(--noir);font-weight:700;font-size:12.5px;line-height:1;padding:3px 6px 4px;white-space:nowrap}
 .bilans{display:flex;gap:6px;flex-wrap:wrap}
 .bilans>span{flex:1;min-width:0;background:var(--noir);clip-path:var(--lame);padding:10px 8px 11px 12px;display:flex;flex-direction:column;gap:5px;align-items:flex-start}
+.resultat .bilans:has(>:nth-child(4)){display:grid;grid-template-columns:1fr 1fr}
 .bilans small{color:var(--gris)}
 .bilans b{font:800 28px/.85 var(--titre);white-space:nowrap;font-variant-numeric:tabular-nums}
 .bilans em{font-size:13px;line-height:1.1;color:var(--gris)}
@@ -137,7 +138,7 @@ b.d{color:#FF7465}
 .moi-b{display:flex;align-items:center;gap:10px;background:var(--moi);color:var(--noir);padding:5px 14px 4px 8px;clip-path:var(--grand)}
 .moi-b .niv{background:var(--noir);color:var(--moi)}
 .moi-b div{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
-.moi-b strong{white-space:nowrap}
+.moi-b strong,.moi-b div b{white-space:nowrap}
 .moi-b div span{display:flex;align-items:center;gap:8px;font:800 21px/1 var(--titre)}
 .moi-b div .marques{gap:3px;background:var(--noir);padding:3px 8px;clip-path:var(--petit)}
 .moi-b .marques:empty{display:none}
@@ -159,6 +160,8 @@ b.d{color:#FF7465}
 .pas .v{background:var(--vert)}
 .alerte{background:var(--lui);color:var(--noir);clip-path:var(--lame);padding:9px 14px;font-weight:700;font-size:15px;display:flex;align-items:center;justify-content:space-between;gap:10px}
 .alerte.age{background:var(--blanc)}
+.alerte.adieu{background:var(--moi)}
+.alerte.adieu b{font:800 25px/1 var(--titre);text-transform:uppercase}
 .alerte button{text-decoration:underline;text-underline-offset:3px;padding:8px 0;margin:-8px 0}
 .regle b{font:800 17px/1 var(--titre);text-transform:uppercase;color:color-mix(in srgb,var(--org) 72%,#fff)}
 .regle{display:flex;align-items:center;justify-content:center;gap:8px;font-size:14px;font-weight:700;background:var(--noir);clip-path:var(--lame);padding:6px 20px}
@@ -171,6 +174,8 @@ b.d{color:#FF7465}
 .adv-h em{width:100%;background:var(--noir3);font:800 17px/1 var(--titre);text-transform:uppercase;text-align:center;padding:6px 0 4px;white-space:nowrap}
 .adv strong{white-space:nowrap;height:22px;display:flex;align-items:center}
 .adv-s{font-size:12.5px;line-height:1;color:var(--gris);white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis;padding:0 6px}
+.adv-f{display:flex;align-items:center;gap:4px}
+.adv-f small{color:var(--gris)}
 .adv-p{white-space:nowrap;display:flex;align-items:center;gap:5px}
 .adv-p b{font:800 19px/1 var(--titre)}
 .adv-p .marques{gap:2px}
@@ -316,6 +321,8 @@ button.carte:active{transform:translateY(-6px)}
 .lignes em{font-weight:700}
 .lignes .nv{font:800 17px/1 var(--titre);color:var(--moi)}
 .lignes .max{padding-right:8px}
+.lignes .ferme{opacity:.5}
+.renvoi{color:var(--gris);font-size:13px;text-decoration:underline;text-underline-offset:3px;padding:9px 12px 9px 0;margin:-4px 0 -7px}
 
 /* Les fenêtres */
 .voile{position:absolute;inset:0;z-index:20;background:rgba(13,11,11,.8);display:grid;place-items:center;padding:12px;overflow:auto}
@@ -390,6 +397,24 @@ button.carte:active{transform:translateY(-6px)}
 .chances small{font-weight:700;font-size:15px}
 .camp .trou{position:relative;flex:1;min-height:0;display:grid;place-items:center;container-type:size}
 .camp .roue{width:min(100cqw,100cqh + 8px,400px)}
+.rs.faible{outline:3px solid #fff}
+/* Tes cartes de camp prennent la gauche, la roue se serre à droite : rien ne se couvre */
+.camp .trou:has(.bande){padding-left:44px}
+.bande.haute{position:absolute;left:0;top:2px;flex-direction:column;justify-content:flex-start;padding:0;gap:5px}
+.bande.haute .mini{width:clamp(22px,(100cqh - 30px)/6,40px);height:clamp(22px,(100cqh - 30px)/6,40px)}
+.bande.haute .mini b{left:calc(100% + 3px);right:auto;bottom:auto;top:8px;transform:none}
+/* Au-dessus des dés : ce qu'il faut viser, et ce que ça donne ce soir */
+.soir{display:flex;align-items:stretch;justify-content:space-between;gap:8px;margin:-3px 2px 8px}
+.soir>span{display:flex;align-items:center;gap:5px;min-width:0}
+.soir .faible{flex-wrap:wrap}
+.soir .faible small{flex-basis:100%;color:var(--gris)}
+.soir .faible b{font:800 18px/1 var(--titre);text-transform:uppercase;margin-right:5px}
+.soir .forme{flex-direction:column;align-items:flex-end;gap:1px;background:var(--noir3);padding:4px 10px 3px;flex:none;clip-path:var(--petit);transition:background .2s}
+.forme small{color:var(--gris)}
+.forme b{font:800 29px/.95 var(--titre);font-variant-numeric:tabular-nums}
+.soir .forme.chaud{background:var(--moi);color:var(--noir)}
+.soir .forme.feu{background:#FF6A3D;color:var(--noir)}
+.forme:is(.chaud,.feu) small{color:var(--noir)}
 .age-m{position:absolute;left:0;bottom:0;background:var(--blanc);color:var(--noir);font-weight:700;font-size:13px;padding:4px 18px;clip-path:var(--lame)}
 .annonce{position:absolute;left:0;right:0;top:calc(50% - 76px);display:flex;justify-content:center;pointer-events:none;z-index:6}
 .annonce span{background:var(--k);color:var(--noir);width:100%;padding:11px 10px 9px;display:flex;align-items:center;justify-content:center;gap:14px;white-space:nowrap;border:solid var(--noir);border-width:6px 0}
@@ -419,6 +444,8 @@ button.carte:active{transform:translateY(-6px)}
 .de-g::after{content:'';position:absolute;inset:3px;background:var(--noir);clip-path:inherit}
 .de.garde .de-g{transform:none;opacity:1}
 .de:not(.garde):not(.vole) .de-f{box-shadow:inset 0 0 0 70px rgba(13,11,11,.4)}
+.de>em{position:absolute;z-index:2;right:-3px;top:-7px;background:var(--blanc);color:var(--noir);font:800 14px/1 var(--titre);padding:2px 4px 0;border:2px solid var(--noir)}
+.de>em:empty,.de.vole>em{display:none}
 .de>small{display:block;text-align:center;font-size:12.5px;line-height:15px;margin-top:2px;color:var(--gris);white-space:nowrap}
 .de.garde>small{background:var(--blanc);color:var(--noir)}
 .de.vole>small{visibility:hidden}
@@ -433,11 +460,12 @@ button.carte:active{transform:translateY(-6px)}
 .de.vole .de-r>span{animation:defile .34s steps(8) infinite}
 @keyframes defile{to{transform:translateY(-88.889%)}}
 .bareme{display:flex;justify-content:center;gap:3px;margin-top:11px}
-.bareme span{flex:1;max-width:72px;display:flex;align-items:baseline;justify-content:center;gap:4px;background:var(--noir3);padding:5px 0 3px;line-height:1}
+.bareme span{flex:1;max-width:88px;display:flex;flex-direction:column;align-items:center;gap:2px;background:var(--noir3);padding:4px 0 4px;line-height:1}
+.bareme em{font-size:12px;color:var(--gris)}
 .bareme small{color:var(--gris)}
 .bareme b{font:800 19px/1 var(--titre)}
 .bareme .on{background:var(--moi);color:var(--noir)}
-.bareme .on small{color:var(--noir)}
+.bareme .on :is(small,em){color:var(--noir)}
 .roule .action{opacity:.45}
 
 /* Le combat */
@@ -508,6 +536,55 @@ button.carte:active{transform:translateY(-6px)}
 .pied [aria-pressed=true]{background:var(--blanc);color:var(--noir)}
 .combat>.confettis{position:absolute;z-index:3}
 
+/* Tes cartes en petit : elles se soulèvent quand elles jouent */
+.bande{display:flex;justify-content:center;gap:6px;padding:5px 0 1px}
+.mini{position:relative;flex:none;width:46px;height:46px;color:var(--noir)}
+.mini i{display:block;height:100%;background:var(--k);padding:3px;clip-path:var(--petit)}
+.mini .affiche{display:block;margin:0;width:100%;height:100%;clip-path:var(--petit)}
+.mini.joue{z-index:3}
+.mini.joue i{background:var(--blanc)}
+.mini b{position:absolute;left:50%;bottom:calc(100% - 4px);transform:translateX(-50%);background:var(--k);color:var(--noir);border:2px solid var(--noir);font:800 18px/1 var(--titre);padding:3px 6px 1px;white-space:nowrap}
+.mini:first-child:nth-last-child(n+6) b{left:0;transform:none}
+.mini:last-child:nth-child(n+6) b{left:auto;right:0;transform:none}
+.clacs{position:relative;z-index:4;margin-top:auto;height:0;pointer-events:none}
+.clac{position:absolute;left:0;right:0;bottom:27px;background:var(--k);color:var(--noir);border:solid var(--noir);border-width:5px 0;display:flex;align-items:center;justify-content:center;gap:12px;padding:7px 10px 5px;white-space:nowrap}
+.clac b{font:800 min(38px,9.500vw)/.85 var(--titre);text-transform:uppercase}
+.clac em{font:800 min(34px,8.500vw)/.85 var(--titre);background:var(--noir);color:var(--blanc);padding:6px 11px 2px;clip-path:var(--petit)}
+.clacs+.bas{margin-top:0}
+/* Ce qui a joué ce soir */
+.actes{display:grid;gap:4px}
+.actes li{display:flex;align-items:center;gap:10px;background:var(--noir);padding:5px 10px 5px 5px}
+.actes li>span:nth-child(2),.neuve>span:last-child{flex:1;min-width:0;line-height:1.1}
+.actes b,.neuve b{display:block;font:800 21px/1 var(--titre);text-transform:uppercase}
+.actes small{color:var(--gris)}
+.actes em{font:800 23px/1 var(--titre);color:var(--moi);white-space:nowrap}
+.forme-i{display:grid;place-items:center;background:var(--moi);clip-path:var(--petit)}
+.neuve{display:flex;align-items:center;gap:11px;background:var(--k);color:var(--noir);padding:7px 14px 7px 8px;clip-path:var(--lame)}
+.neuve .mini i{background:var(--noir)}
+.neuve b{font-size:26px;margin:2px 0 1px}
+.neuve small{font-weight:700;display:block}
+/* La collection */
+.col-t{font:800 22px/1 var(--titre);text-transform:uppercase;color:var(--moi);padding:4px 0 8px}
+.col{display:grid;gap:4px;margin-bottom:14px}
+.col li{display:flex;align-items:center;gap:10px;background:var(--noir);border-left:5px solid var(--k);padding:6px 9px 6px 7px;line-height:1.12}
+.col li>span:last-child{flex:1;min-width:0}
+.col li>span>b{font:800 20px/1 var(--titre);text-transform:uppercase}
+.col small{display:block;font-size:13.5px}
+.col small b{font-weight:700;color:color-mix(in srgb,var(--s) 72%,#fff)}
+.col em{display:flex;align-items:center;gap:5px;color:var(--moi);font-weight:700;margin-top:3px}
+.col .clos .mini{filter:grayscale(1) brightness(.55)}
+.succes .ouvre-c{color:color-mix(in srgb,var(--k) 72%,#fff);font-weight:700}
+.succes li:not(.on) .ouvre-c{opacity:.6}
+.succes .mini{width:40px;height:40px;margin-left:auto}
+.dore .succes{grid-template-columns:1fr}
+/* La carrière, case par case */
+.frise{display:flex;gap:2px;height:8px;margin:-1px 2px 0}
+.frise i{flex:1;background:#57504D}
+.frise .v{background:var(--vert)}
+.frise .d,.frise .x{background:var(--lui)}
+.frise .x{opacity:.45}
+.frise .t{background:var(--moi)}
+
 /* Le résultat */
 .verdict{--k:var(--moi);background:var(--noir);color:var(--noir);margin:0 -10px;border:solid var(--noir);border-width:6px 0}
 .perdu .verdict{--k:var(--lui)}
@@ -515,6 +592,8 @@ button.carte:active{transform:translateY(-6px)}
 .verdict-i{background:var(--k);padding:14px 12px 9px;display:flex;flex-direction:column;align-items:center;gap:8px;text-align:center}
 .v-mot{font-size:min(104px,26vw);line-height:.76}
 .v-nom{white-space:nowrap}
+.v-titre{font:800 25px/1 var(--titre);text-transform:uppercase;background:var(--noir);color:var(--k);padding:5px 13px 2px;margin-bottom:4px}
+.fin .verdict .frise{align-self:stretch;background:var(--noir);padding:4px;height:18px;margin:3px 0 0}
 .v-sur{font-weight:700;font-size:17px;margin-top:-3px}
 .v-com{font-weight:700;font-size:16px;display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:3px 9px;line-height:1.1}
 .v-com b{font:800 27px/.85 var(--titre);text-transform:uppercase}
@@ -674,6 +753,7 @@ button.carte:active{transform:translateY(-6px)}
 .gain{display:flex;align-items:center;gap:9px;background:var(--moi);color:var(--noir);font-weight:700;padding:9px 12px;margin-top:7px}
 .jauge{background:var(--noir);clip-path:var(--lame);padding:10px 14px;display:grid;grid-template-columns:1fr auto;gap:6px 12px;align-items:center}
 .jauge small{grid-column:1/3;color:var(--gris)}
+.jauge em{grid-column:1/3;font-size:13px;color:var(--moi);font-weight:700;margin-top:-2px}
 .jauge span{height:11px;background:var(--noir3)}
 .jauge i{display:block;height:100%;max-width:100%;background:var(--moi)}
 .belle{display:flex;align-items:center;gap:12px;line-height:1.2}
@@ -688,6 +768,8 @@ button.carte:active{transform:translateY(-6px)}
 .calme .fond canvas,.calme .acc-c,.calme .acc-c .tuile,.calme .carte-i::after,.calme .carte::before,.calme .barre i,.calme .vie .reste,.calme :is(.lueur i,.carte-n .neuf,.ouv-s>b){animation:none!important}
 .calme .lueur{display:none}
 
+/* La roue n'a presque pas de place : ses étiquettes perdent leur nom, jamais leurs chiffres */
+@container (max-height:215px){.camp .rs{width:52px}.camp .rs-t{font-size:0;padding:3px 0}.camp .rs-v{font-size:17px;margin-top:1px}}
 /* Grand écran : les barres prennent la place */
 @media (min-height:800px){.hub .corps:not(:has(.alerte)) :is(.bx-g,.bx-g i){height:64px}}
 /* Écran court ou étroit */
@@ -696,6 +778,6 @@ button.carte:active{transform:translateY(-6px)}
 /* Cinq cartes sur un petit écran : elles défilent, le bouton reste sous le pouce */
 @media (max-height:760px){.ouv-r:has(.n5){height:100vh;height:100dvh}.ouv-r .n5{flex:0 1 auto;min-height:0;overflow-y:auto;scrollbar-width:none;margin-top:auto}.ouv-r .n5+.btn{margin-bottom:auto}.ouv-r .n5.pris{overflow:visible}}
 @media (max-height:700px){.des:is(.n7,.n8) .de>small,.des:is(.n7,.n8)+.bareme small{display:none}}
-@media (max-height:620px){.de>small{display:none}.des:is(.n7,.n8){padding:0}.des:is(.n7,.n8) .de{--d:50px}.des{gap:5px}.bareme small{display:none}}
+@media (max-height:620px){.de>small{display:none}.des:is(.n7,.n8){padding:0}.des:is(.n7,.n8){flex-wrap:nowrap;gap:3px}.des:is(.n7,.n8) .de{--d:auto;flex:1}.des:is(.n7,.n8) .de-f b{display:none}.des{gap:5px}.bareme small{display:none}}
 @media (max-width:374px){.chif li{grid-template-columns:38px 1fr 112px 1fr 38px}.carte-i>b{font-size:23px}.btn>span{font-size:26px}.adv-h em{font-size:15px}.tab-n small{display:none}}
-@media (max-width:344px){.adv-c{gap:3px}.adv-c b{font-size:26px}.adv-c small{font-size:12px}.bilans>span{padding-inline:8px 4px}.bilans b{font-size:23px}.bilans .marques{gap:2px}.bilans .marques i{width:14px;height:14px;font-size:12px}}
+@media (max-width:344px){.moi-b .marques i:nth-child(n+4){display:none}.adv-h em{font-size:13.5px}.adv-c{gap:3px}.adv-c b{font-size:26px}.adv-c small{font-size:12px}.bilans>span{padding-inline:8px 4px}.bilans b{font-size:23px}.bilans .marques{gap:2px}.bilans .marques i{width:14px;height:14px;font-size:12px}}

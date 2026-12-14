@@ -1,9 +1,9 @@
 /** Équilibre du moteur : que valent le niveau, chaque statistique, chaque style, chaque carte ? node tools/equilibre.ts [combats] [niveau] */
 import { chances, combattre, type Combattant } from '../src/core/combat.ts';
-import { effets, MODELES, RARETES, sansEffet, type Carte } from '../src/core/cartes.ts';
+import { effets, MODELES, RARETES, valeur, type Carte } from '../src/core/cartes.ts';
 import { STATS, STYLES } from '../src/core/donnees.ts';
 const N = Number(process.argv[2] ?? 2000), base = Number(process.argv[3] ?? 45);
-const c = (stats: number[], l: Carte[] = []): Combattant => ({ stats, effets: l.length ? effets(l) : sansEffet() });
+const c = (stats: number[], l: Carte[] = []): Combattant => { const e = effets(l); e.tout = e.parFrappe + e.parSol + e.parPhysique; return { stats, effets: e }; };
 const plat = STATS.map(() => base), p = (x: number): string => `${(100 * x).toFixed(0)} %`.padStart(6);
 {
   const n = { ko: 0, tko: 0, sou: 0, dec: 0, faits: 0, t: 0, l: 0, kd: 0, am: 0, te: 0, so: 0, ctl: 0, r1: 0 }, h = { s: 7 };
@@ -23,6 +23,23 @@ const sty = (k: number): number[] => plat.map((x, i) => x * (1 + ((STYLES[k].for
 console.log('styles entre eux :', STYLES.map((s, i) => `${s.nom}${p(STYLES.reduce((t, _, j) => t + (i === j ? 0 : chances(c(sty(i)), c(sty(j)), 3, N / 4)), 0) / 7)}`).join('  '));
 // Ce que vaut une carte, en points de niveau : on lit sur la pente du niveau ce que sa victoire en plus représente.
 const pente = (chances(c(plat.map((x) => x * 1.1)), c(plat), 3, 20000) - chances(c(plat.map((x) => x / 1.1)), c(plat), 3, 20000)) / 0.2;
-console.log('cartes de combat, en % de niveau gagné (niveau 1 / niveau max) :');
-for (let r = 0; r < RARETES.length; r++) console.log('  ', RARETES[r].nom.padEnd(12), MODELES.filter((m) => m.rar === r && (typeof m.cle !== 'string' || ['tout', 'debut', 'fin', 'blesse', 'knockdown', 'soumission', 'jambes', 'contre', 'colle', 'releve', 'defense', 'frappesol', 'coudes', 'recup', 'souffle', 'miracle', 'eclair', 'mur', 'vies'].includes(m.cle)))
-  .map((m) => `${m.nom} ${[1, m.max].map((niv) => (100 * (chances(c(plat, [{ id: m.id, niv }]), c(plat), 3, N * 4) - 0.5) / pente).toFixed(1)).join('/')}`).join(' · '));
+const hors = new Set<string>(['parFrappe', 'parSol', 'parPhysique', 'serie', 'limite', 'ceintures', 'titre', 'fort']);
+const combat = MODELES.filter((m) => m.fam !== 'Camp' && m.fam !== 'Affaires' && !hors.has(m.cle));
+const vaut = (id: string, niv: number): number => (chances(c(plat, [{ id, niv }]), c(plat), 3, N * 4) - 0.5) / pente;
+console.log('cartes de combat, chances gagnées au niveau 1, puis en % de niveau (niveau 1 / niveau max) :');
+const poids: string[] = [];
+for (let r = 0; r < RARETES.length; r++) for (const m of combat.filter((x) => x.rar === r)) {
+  const a = vaut(m.id, 1), b = vaut(m.id, m.max), v = valeur({ id: m.id, niv: 1 }), w = valeur({ id: m.id, niv: m.max });
+  console.log(`  ${RARETES[r].nom.padEnd(12)} ${m.nom.padEnd(18)} ${(100 * a * pente).toFixed(1).padStart(5)}   ${(100 * a).toFixed(1)} / ${(100 * b).toFixed(1)}`);
+  poids.push(`${m.cle}: ${((a / v + b / w) / 2).toPrecision(2)}`);
+}
+console.log('POIDS :', poids.join(', '));
+// Des decks entiers, sur le style qui leur va et contre un adversaire plus fort : les cartes doivent se porter entre elles.
+const deck = (ids: string): Carte[] => ids.split(' ').map((id) => ({ id, niv: 2 }));
+const dur = plat.map((x) => x * 1.25);
+console.log('decks contre 25 % plus fort (sans carte', p(chances(c(plat), c(dur), 3, N * 2)), ') :');
+for (const [nom, k, ids] of [
+  ['poings', 0, 'lourde unedeux chasseur foudre frappeur machine'], ['jambes', 1, 'tibias jambes faucheur frappeur machine souffle'], ['cage', 2, 'genoux corps coudes frappeur machine souffle'],
+  ['soumission', 5, 'etau serrure apnee boa grappleur double'], ['lutte', 4, 'double eclair rouleau toile grappleur machine'], ['mur', 7, 'mur garde roc cou forteresse recup'], ['esquive', 3, 'appuis pivot contre forteresse machine lourde'],
+  ['sans idée', 0, 'lourde etau glace coudes souffle mur'], ['sans idée 2', 4, 'tibias rouleau roc chasseur garde miracle'],
+] as const) console.log('  ', nom.padEnd(12), p(chances(c(sty(k), deck(ids)), c(dur), 3, N * 2)));

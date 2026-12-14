@@ -1,18 +1,19 @@
 import { POINTS_COACH } from '../core/camp.ts';
 import { MODELES, pleine, RARETES, type Carte } from '../core/cartes.ts';
-import { AGE_FIN, DEFAITES_FIN, DEFAITES_RENVOI, NB_DES, niveau, ORGS, PLACES, STATS, style, VICTOIRES_AMATEUR } from '../core/donnees.ts';
+import { DEFAITES_FIN, DEFAITES_RENVOI, NB_DES, niveau, ORGS, PLACES, STATS, style, VICTOIRES_AMATEUR } from '../core/donnees.ts';
 import {
-  age, bourseDe, butinMin, choisirAdversaire, classement, COACH_MAX, declin, defaitesDeSuite, dernierCombat, derniers, equiper, menaceRenvoi, monNiveau, nbDes, nbRelances, niveauDe, orgDe, ouvrirPack, pack, PACKS,
+  age, bourseDe, butinMin, choisirAdversaire, classement, COACH_MAX, declin, failles, NB_COACHS, renvoyerCoach, resteAFaire, defaitesDeSuite, dernierCombat, derniers, equiper, menaceRenvoi, monNiveau, nbDes, nbRelances, niveauDe, orgDe, ouvrirPack, pack, PACKS,
   payerCoach, poidsPack, prendreCarte, prixCoach, prixPack, prixReserve, prixVente, pro, raccrocher, ranger, rangApres, rangTitre, rounds, statsVues, titreOuvert, vendre, vendreReserve, type Adversaire, type Pack, type Partie, type Rival,
 } from '../core/partie.ts';
 import {
-  $, $$, anime, app, argent, arrivee, badge, bilan, bloc, bouton, carte, claquer, ecouter, effet, entete, esc, fenetre, largeur, marques, nb, pourcent, rarete, rebond, taille, tailleTitre, texteRang, vibrer,
+  $, $$, anime, app, argent, arrivee, badge, bilan, bloc, bouton, carte, claquer, ecouter, effet, entete, esc, fenetre, frise, largeur, marques, mini, nb, pourcent, rarete, rebond, taille, tailleTitre, texteRang, vibrer,
 } from './commun.ts';
 import { Barres } from './barres.ts';
 import { calculerCote, coteConnue } from './cotes.ts';
-import { ceintures, chiffresCarriere, courbe, histoire, listeSucces } from './ecransCarriere.ts';
+import { ceintures, chiffresCarriere, courbe, histoire, jaugeGloire, listeSucces } from './ecransCarriere.ts';
 import { ico, icoStat, tuile, type Icone } from './icones.ts';
 import { reglages } from './reglages.ts';
+import { SUCCES } from '../core/succes.ts';
 import { Roue } from './roue.ts';
 import { ouvrirSachet } from './ouverture.ts';
 
@@ -56,22 +57,22 @@ export function ecranHub(p: Partie, sauver: () => void, jouer: () => void): void
     if (onglet === 'combat') { $('.face', corps).append(face.el); comparer(); coter(); }
     if (anim) arrivee(zone);
   }
-  const moiBandeau = (): string => `<div class="moi-b arrive">${badge(monNiveau(p), 'moi', 46)}<div><strong style="${taille(p.identite.nom, 34, largeur() - 200)}">${esc(p.identite.nom)}</strong><span><b>${bilan(p)}</b>${marques(derniers(p))}</span></div><span class="moi-r"><b>${p.champion ? 'Champion' : p.org ? texteRang(p.rang) : pro(p).length ? 'Pro' : 'Amateur'}</b>${age(p)} ans</span></div>`;
+  const moiBandeau = (): string => `<div class="moi-b arrive">${badge(monNiveau(p), 'moi', 46)}<div><strong style="${taille(p.identite.nom, 34, largeur() - 200)}">${esc(p.identite.nom)}</strong><span><b>${bilan(p)}</b>${marques(derniers(p))}</span></div><span class="moi-r"><b>${p.champion ? 'Champion' : p.org ? texteRang(p.rang) : pro(p).length ? 'Pro' : 'Amateur'}</b>${age(p)} ans, ${dernierCombat(p) ? 'le dernier' : `reste ${resteAFaire(p)}`}</span></div>${frise(p)}`;
 
   // ---- Combat ----
   /** Deux portes : le classement, et ce que ton argent peut payer. */
   function portes(): string {
     const n = achats(), but = p.org === 0 && pro(p).length ? '<b>Organisations</b><small>Gagne, et tu resignes</small>' : p.org === 0 ? `<span class="pas">${Array.from({ length: VICTOIRES_AMATEUR }, (_, i) => `<i class="octr ${i < p.victoiresOrg ? 'v' : ''}"></i>`).join('')}</span><small>${VICTOIRES_AMATEUR} victoires pour passer pro</small>`
       : p.champion ? `<b>Classement</b><small>${p.defenses ? `${p.defenses} défense${p.defenses > 1 ? 's' : ''}` : 'Ta ceinture'}</small>`
-      : `<b>Classement</b><small>${titreOuvert(p) ? 'La ceinture est ouverte' : p.rang <= rangTitre(p) ? 'Gagne, et la ceinture s’ouvre' : `Ceinture : top ${rangTitre(p)}`}</small>`;
+      : `<b>Classement</b><small>${dernierCombat(p) && !titreOuvert(p) ? 'Ta dernière place' : titreOuvert(p) ? 'La ceinture est ouverte' : p.rang <= rangTitre(p) ? 'Gagne, et la ceinture s’ouvre' : `Ceinture : top ${rangTitre(p)}`}</small>`;
     return `<div class="portes arrive"><button data-a="classement">${ico('ceinture', 28)}<span>${but}</span></button><button data-a="onglet" data-o="salle" class="${n ? 'plein' : ''}">${ico('salle', 28, n ? '#F0B220' : '#0D0B0B')}<span><b>Salle</b><small>${n ? `${n} achat${n > 1 ? 's' : ''} possible${n > 1 ? 's' : ''}` : 'Entraîneurs et packs'}</small></span></button></div>`;
   }
   function alerte(): string {
     const d = defaitesDeSuite(p), vieux = declin(p), l: string[] = [];
     if (d === DEFAITES_FIN - 1) l.push(`<div class="alerte">${d} défaites de suite. Encore une et c’est fini.</div>`);
     else if (menaceRenvoi(p)) l.push(`<div class="alerte">${d} défaites de suite. À ${DEFAITES_RENVOI}, ${esc(orgDe(p).nom)} te lâche.</div>`);
-    if (dernierCombat(p)) l.push(`<div class="alerte age">${AGE_FIN} ans bientôt. C’est ton dernier combat.</div>`);
-    else if (vieux) l.push(`<div class="alerte age"><span>${age(p)} ans : −${vieux} points par combat</span><button data-a="raccrocher">Raccrocher</button></div>`);
+    if (dernierCombat(p)) l.push(`<div class="alerte adieu"><b>Ton dernier combat</b><span>${rounds(p, p.offres[0]) === 5 ? 'Cinq rounds, gloire doublée' : 'Gloire doublée'}</span></div>`);
+    else if (vieux) l.push(`<div class="alerte age">${age(p)} ans : −${vieux} points par combat. Encore ${resteAFaire(p)} au plus.</div>`);
     return l.join('');
   }
   const vueCombat = (): string => `${moiBandeau()}${alerte()}${portes()}
@@ -80,13 +81,14 @@ export function ecranHub(p: Partie, sauver: () => void, jouer: () => void): void
   /** Un adversaire : qui il est, tes chances, et les trois choses qu'une victoire rapporte. */
   function offre(a: Adversaire, i: number): string {
     const or = a.genre === 'titre' || a.genre === 'defense', id = a.identite, r = rangApres(p, a), place = largeur() / 3 - 24;
-    const gain = p.org === 0 && pro(p).length ? 'Un contrat' : p.org === 0 ? `Victoire ${p.victoiresOrg + 1}/${VICTOIRES_AMATEUR}` : a.genre === 'titre' ? 'Champion' : p.champion ? `Défense ${p.defenses + 1}` : r === p.rang ? texteRang(r) : p.rang > 15 ? `→ N° ${r}` : `N° ${p.rang} → ${r}`;
-    return `<button class="adv ${or ? 'or' : ''} ${a.genre} ${i === choix ? 'on' : ''}" data-a="choisir" data-i="${i}" aria-pressed="${i === choix}" aria-label="${esc(id.prenom)} ${esc(id.nom)}, niveau ${niveauDe(a)}, ${a.v} victoires et ${a.d} défaites, bourse ${argent(bourseDe(p, a))}"><span class="adv-i">
+    const gain = p.org === 0 && pro(p).length ? 'Un contrat' : a.genre === 'titre' ? 'La ceinture' : p.org === 0 ? `Victoire ${p.victoiresOrg + 1}/${VICTOIRES_AMATEUR}` : p.champion ? `Défense ${p.defenses + 1}` : r === p.rang ? texteRang(r) : p.rang > 15 ? `→ N° ${r}` : `N° ${p.rang} → ${r}`;
+    return `<button class="adv ${or ? 'or' : ''} ${a.genre} ${i === choix ? 'on' : ''}" data-a="choisir" data-i="${i}" aria-pressed="${i === choix}" aria-label="${esc(id.prenom)} ${esc(id.nom)}, niveau ${niveauDe(a)}, ${a.v} victoires et ${a.d} défaites, faible en ${failles(a).map((x) => STATS[x].nom.toLowerCase()).join(' et ')}, bourse ${argent(bourseDe(p, a))}"><span class="adv-i">
       <span class="adv-h"><em>${ENJEUX[a.genre] || (p.org ? texteRang(a.rang) : style(id.style).nom)}</em>${badge(niveauDe(a), 'lui', 46)}</span>
       <strong style="${taille(id.nom, 26, place)}">${esc(id.nom)}</strong><span class="adv-s">${esc(id.surnom)}</span>
       <span class="adv-p"><b>${a.v}-${a.d}</b>${marques(a.derniers.slice(0, 3))}</span>
+      <span class="adv-f"><small>Faible</small>${failles(a).map((x) => tuile(x, 22)).join('')}</span>
       <span class="adv-c"><b>…</b><small></small></span>
-      <span class="adv-r">${gain}</span>${rarete(butinMin(p, a.butin), '+')}
+      <span class="adv-r">${gain}</span>${dernierCombat(p) ? '<span class="rar" style="--k:#F0B220">Gloire ×2</span>' : rarete(butinMin(p, a.butin), '+')}
       <span class="adv-e">${argent(bourseDe(p, a))}</span></span></button>`;
   }
   /** Tes chances contre chacun : écrites tout de suite si on les connaît, dès que le calcul finit sinon. */
@@ -105,7 +107,7 @@ export function ecranHub(p: Partie, sauver: () => void, jouer: () => void): void
   /** Toi contre lui, statistique par statistique. */
   function comparer(): void {
     const a = p.offres[choix], id = a.identite, fins = [a.ko ? `${a.ko} KO` : '', a.sou ? `${a.sou} soumission${a.sou > 1 ? 's' : ''}` : ''].filter(Boolean).join(', ');
-    const enjeu = { normal: '', titre: 'Sa ceinture est en jeu, 5 rounds', defense: 'Ta ceinture est en jeu, 5 rounds', principal: 'Combat principal, bourse +50 %', revanche: 'Il t’a battu. Bourse +50 %' }[a.genre];
+    const enjeu = { normal: '', titre: 'Sa ceinture est en jeu', defense: 'Ta ceinture est en jeu', principal: 'Combat principal, bourse +50 %', revanche: 'Il t’a battu. Bourse +50 %' }[a.genre];
     $('.face-t', corps).innerHTML = `<b>${esc(id.prenom)} ${esc(id.nom)}</b>${style(id.style).nom}, ${rounds(p, a)} rounds${fins ? `, ${fins}` : ''}${enjeu ? `<em>${enjeu}</em>` : ''}`;
     face.montrer(statsVues(p), a.stats);
   }
@@ -121,7 +123,7 @@ export function ecranHub(p: Partie, sauver: () => void, jouer: () => void): void
       const l = classement(p), seuil = rangTitre(p);
       return `<ol class="rk">${l.map((x, i) => ligne(x, i) + (i === seuil && !p.champion ? '<li class="rk-s">Au-dessus : la ceinture est ouverte</li>' : '')).join('')}</ol>`;
     };
-    const orgs = (): string => `<ol class="rk orgs">${ORGS.map((o, i) => ({ o: i === p.org ? orgDe(p) : o, i })).reverse().map(({ o, i }) => `<li class="${i === p.org ? 'moi' : ''}" style="--k:${o.couleur}"><b class="rk-n">${i ? ORGS.length - i : '—'}</b><span><b>${o.nom}</b><small>${o.texte || (pro(p).length ? 'Gagne, et tu resignes' : 'Trois victoires et tu passes pro')}</small></span><em>Niv ${o.bas}-${o.haut}</em>${p.ceintures.includes(i) ? ico('ceinture', 24, '#F0B220') : ''}</li>`).join('')}</ol>`;
+    const orgs = (): string => `<ol class="rk orgs">${ORGS.map((o, i) => ({ o: i === p.org ? orgDe(p) : o, i })).reverse().map(({ o, i }) => `<li class="${i === p.org ? 'moi' : ''}" style="--k:${o.couleur}"><b class="rk-n">${ORGS.length - i}</b><span><b>${o.nom}</b><small>${o.texte || (pro(p).length ? 'Gagne, et tu resignes' : 'Trois victoires et tu passes pro')}</small></span><em>Niv ${o.bas}-${o.haut}</em>${p.ceintures.includes(i) ? ico('ceinture', 24, '#F0B220') : ''}</li>`).join('')}</ol>`;
     const peindreFen = (): void => {
       $('.bloc-i', f.el).innerHTML = `${p.org ? `<div class="ong" role="tablist"><button role="tab" aria-selected="${quoi === 'rangs'}" data-v="rangs">${orgDe(p).nom}</button><button role="tab" aria-selected="${quoi === 'orgs'}" data-v="orgs">Les organisations</button></div>` : '<h2>Les organisations</h2>'}<div class="fen-d">${quoi === 'rangs' && p.org ? rangs() : orgs()}</div>${bouton('Fermer', 'data-v="fermer"', 'jaune')}`;
       $('.moi', f.el)?.scrollIntoView({ block: 'center' });
@@ -140,18 +142,20 @@ export function ecranHub(p: Partie, sauver: () => void, jouer: () => void): void
     return `${moiBandeau()}
       <div class="trou seul arrive"></div>
       <div class="bilans arrive"><span><small>Dés au camp</small><b>${a}${a > NB_DES ? ' ▲' : ''}</b></span><span><small>Relances</small><b>${b}</b></span><span><small>Niveau max</small><b>${Math.max(p.niveauMax, monNiveau(p))}</b></span></div>
+      ${jaugeGloire(p.gloire)}
       ${bloc(`<ul class="roles">${STATS.map((s, i) => `<li>${tuile(i, 34)}<span><b>${s.nom}</b><small>${s.role}</small></span></li>`).join('')}</ul>`, { titre: 'Les stats' })}
-      ${bloc(p.ceintures.length ? ceintures(p) : '<p class="vide">Bats un champion.</p>', { titre: 'Ceintures', ment: `${p.ceintures.length} sur 8` })}
+      ${bloc(p.ceintures.length ? ceintures(p) : '<p class="vide">Bats un champion.</p>', { titre: 'Ceintures', ment: `${p.ceintures.length} sur ${ORGS.length}` })}
       ${l.length > 1 ? bloc(courbe(p), { titre: 'Ta courbe' }) : ''}
       ${l.length ? bloc(chiffresCarriere(p), { titre: 'Stats' }) : ''}
       ${bloc(l.length ? histoire(p) : '<p class="vide">Ton premier combat t’attend.</p>', { titre: 'Palmarès', ment: l.length ? `${l.length} combat${l.length > 1 ? 's' : ''}` : '' })}
-      ${bloc(listeSucces(reglages.succes), { titre: 'Succès', ment: `${reglages.succes.length} gagnés` })}`;
+      ${bloc(listeSucces(reglages.succes), { titre: 'Succès', ment: `${reglages.succes.length} sur ${SUCCES.length}` })}
+      ${pro(p).length && !dernierCombat(p) ? bouton('Annoncer mon dernier combat', 'data-a="raccrocher"') : ''}`;
   }
 
   // ---- Cartes ----
   function vueCartes(): string {
     const vides = Array.from({ length: PLACES - p.main.length }, () => '<div class="carte libre"><span class="carte-i">Place libre</span></div>').join(''), r = p.reserve.length;
-    return `<div class="tt"><h2>Ton deck</h2><span>${p.main.length} sur ${PLACES}</span></div><div class="grille arrive">${p.main.map((c, i) => carte(c, { attr: `data-a="carte" data-z="main" data-i="${i}"` })).join('')}${vides}</div>
+    return `<div class="tt"><h2>Ton deck</h2><button data-a="collection">Collection ${MODELES.length - p.verrous.length}/${MODELES.length}</button></div><div class="grille arrive">${p.main.map((c, i) => carte(c, { attr: `data-a="carte" data-z="main" data-i="${i}"` })).join('')}${vides}</div>
       <div class="tt"><h2>Réserve</h2>${r ? `<button data-a="tout">Tout vendre ${argent(prixReserve(p))}</button>` : ''}</div>
       ${r ? `<div class="grille arrive">${p.reserve.map((c, i) => carte(c, { attr: `data-a="carte" data-z="reserve" data-i="${i}"` })).join('')}</div>` : `<p class="sous">${p.main.length ? 'Vide' : 'Gagne un combat pour choisir ta première carte'}</p>`}`;
   }
@@ -178,6 +182,17 @@ export function ecranHub(p: Partie, sauver: () => void, jouer: () => void): void
       if (v === 'mettre' || v === 'echanger') claquer($$('.grille', corps)[0].children[v === 'mettre' ? p.main.length - 1 : Number(b.dataset.k)], 1.25);
     });
   }
+  /** Toutes les cartes du jeu : celles qui sortent des packs, et celles qu'un succès doit encore ouvrir. */
+  function voirCollection(): void {
+    const tout = [...p.main, ...p.reserve], l = [...MODELES].sort((a, b) => Number(p.verrous.includes(a.id)) - Number(p.verrous.includes(b.id)) || b.rar - a.rar), ferme = p.verrous.length;
+    const ligne = (m: (typeof MODELES)[number]): string => {
+      const clos = p.verrous.includes(m.id), c = { id: m.id, niv: tout.find((x) => x.id === m.id)?.niv ?? 1 }, s = SUCCES.find((x) => x.id === m.succes);
+      return `<li class="${clos ? 'clos' : ''}" style="--k:${RARETES[m.rar].couleur}">${mini(c)}<span><b>${m.nom}</b><small>${effet(c)}</small>${clos && s ? `<em>${ico('ko', 15)}${s.texte}</em>` : ''}</span></li>`;
+    };
+    const bande = (titre: string, x: typeof l): string => (x.length ? `<p class="col-t">${titre}</p><ul class="col">${x.map(ligne).join('')}</ul>` : '');
+    const f = fenetre(`<h2>Collection</h2><div class="fen-d">${bande(`À gagner, ${ferme}`, l.filter((m) => p.verrous.includes(m.id)))}${bande(`Dans les packs, ${MODELES.length - ferme}`, l.filter((m) => !p.verrous.includes(m.id)))}</div>${bouton('Fermer', 'data-v', 'jaune')}`, { cls: 'haute' });
+    f.el.addEventListener('click', (e) => { if ((e.target as HTMLElement).closest('[data-v]')) f.fermer(); });
+  }
   function toutVendre(): void {
     const f = fenetre(`<h2>Tout vendre</h2><p>Les ${p.reserve.length} cartes de ta réserve, pour ${argent(prixReserve(p))}.</p>${bouton('Vendre', 'data-v="vendre"', 'jaune')}${bouton('Garder', 'data-v="non"')}`);
     f.el.addEventListener('click', (e) => {
@@ -190,7 +205,7 @@ export function ecranHub(p: Partie, sauver: () => void, jouer: () => void): void
 
   // ---- Salle ----
   /** Le haut d'un pack : son nom et son sceau. Le même dessin sert à la salle et à l'ouverture. */
-  const sachet = (x: Pack, t = 58): string => `<b>${x.nom}</b><span class="sceau octr" style="--t:${t}px">${SCEAUX[x.id] === undefined ? ico('cartes', t * 0.6) : typeof SCEAUX[x.id] === 'number' ? icoStat(SCEAUX[x.id] as number, t * 0.62, '#0D0B0B') : ico(SCEAUX[x.id] as Icone, t * 0.6)}</span>`;
+  const sachet = (x: Pack, t = 58): string => `<b${t === 58 ? ` style="${taille(x.nom, 27, largeur() / 3 - 24)}"` : ''}>${x.nom}</b><span class="sceau octr" style="--t:${t}px">${SCEAUX[x.id] === undefined ? ico('cartes', t * 0.6) : typeof SCEAUX[x.id] === 'number' ? icoStat(SCEAUX[x.id] as number, t * 0.62, '#0D0B0B') : ico(SCEAUX[x.id] as Icone, t * 0.6)}</span>`;
   function vueSalle(): string {
     const unPack = (id: string): string => {
       const x = pack(id), prix = prixPack(p, id), manque = p.argent < prix;
@@ -201,8 +216,8 @@ export function ecranHub(p: Partie, sauver: () => void, jouer: () => void): void
       ${p.rayon.length ? `<p class="sous">Jusqu’au prochain combat</p><div class="packs arrive">${p.rayon.map(unPack).join('')}</div>` : ''}
       ${bloc(`<ul class="lignes">${STATS.map((s, i) => {
         const x = prixCoach(p, i), n = p.coachs[i];
-        return `<li>${tuile(i, 42)}<span><b>${s.nom}</b><em class="nv">Niv ${n}/${COACH_MAX}</em><small>${x === null ? '' : '▲ '}+${(x === null ? n : n + 1) * POINTS_COACH} à chaque camp où ce dé sort</small></span>${x === null ? '<em class="max">Maximum</em>' : `<button class="btn petit ${p.argent >= x ? 'jaune' : ''}" data-a="coach" data-i="${i}" ${p.argent < x ? 'disabled' : ''} aria-label="Entraîneur ${s.nom}, ${argent(x)}"><span>${argent(x)}</span></button>`}</li>`;
-      }).join('')}</ul>`, { titre: 'Entraîneurs' })}`;
+        return `<li class="${x === null && !n ? 'ferme' : ''}">${tuile(i, 42)}<span><b>${s.nom}</b><em class="nv">Niv ${n}/${COACH_MAX}</em><small>${n ? `+${n * POINTS_COACH} par dé pareil en plus` : x === null ? 'Salle pleine' : `+${POINTS_COACH} par dé pareil en plus`}</small>${n ? `<button class="renvoi" data-a="renvoyer" data-i="${i}">Renvoyer</button>` : ''}</span>${x === null ? (n ? '<em class="max">Maximum</em>' : '') : `<button class="btn petit ${p.argent >= x ? 'jaune' : ''}" data-a="coach" data-i="${i}" ${p.argent < x ? 'disabled' : ''} aria-label="Entraîneur ${s.nom}, ${argent(x)}"><span>${argent(x)}</span></button>`}</li>`;
+      }).join('')}</ul>`, { titre: 'Entraîneurs', ment: `${p.coachs.filter(Boolean).length} sur ${NB_COACHS}` })}`;
   }
   function montrerTirage(neuf: boolean): void {
     const t = p.tirage!, x = pack(t.pack);
@@ -216,16 +231,25 @@ export function ecranHub(p: Partie, sauver: () => void, jouer: () => void): void
   function voirTaux(): void {
     const l = [...PACKS.map((x) => x.id), ...p.rayon].map(pack);
     const f = fenetre(`<h2>Les taux</h2><div class="fen-d"><table class="taux"><tr><th></th>${RARETES.map((r) => `<th style="color:${r.couleur}">${r.nom}</th>`).join('')}</tr>${l.map((x) => { const w = poidsPack(p, x), t = w.reduce((a, b) => a + b); return `<tr><th>${x.nom}</th>${w.map((y) => `<td>${y ? nb(Math.max(1, (100 * y) / t)) : '—'}</td>`).join('')}</tr>`; }).join('')}</table>
-      <p>En %, pour chaque carte montrée, chez ${orgDe(p).nom}. ${MODELES.length} cartes en tout. Champion contient toujours une légendaire, Mythique une mythique. Une carte au maximum ne sort plus.</p></div>${bouton('Fermer', 'data-v', 'jaune')}`, { cls: 'haute' });
+      <p>En %, pour chaque carte montrée, chez ${orgDe(p).nom}. ${MODELES.length - p.verrous.length} cartes ouvertes sur ${MODELES.length}. Champion contient toujours une légendaire, Mythique une mythique. Une carte au maximum ne sort plus.</p></div>${bouton('Fermer', 'data-v', 'jaune')}`, { cls: 'haute' });
     f.el.addEventListener('click', (e) => { if ((e.target as HTMLElement).closest('[data-v]')) f.fermer(); });
   }
   function demanderRetraite(): void {
-    const f = fenetre(`<h2>Raccrocher</h2><p>Ta carrière s’arrête ici, après ${nb(p.carriere.length)} combats.</p>${bouton('Continuer à combattre', 'data-v="non"', 'jaune')}${bouton('Raccrocher les gants', 'data-v="oui"')}`);
+    const f = fenetre(`<h2>Dernier combat</h2><p>Tu annonces la fin. Il te reste un combat : cinq rounds, gloire doublée. Après ${nb(p.carriere.length)} combats, pas de retour.</p>${bouton('Pas encore', 'data-v="non"', 'jaune')}${bouton('L’annoncer', 'data-v="oui"')}`);
     f.el.addEventListener('click', (e) => {
       const v = (e.target as HTMLElement).closest<HTMLElement>('[data-v]')?.dataset.v;
       if (!v) return;
       f.fermer();
       if (v === 'oui') { raccrocher(p); sauver(); jouer(); }
+    });
+  }
+  function demanderRenvoi(i: number): void {
+    const f = fenetre(`<h2>Renvoyer</h2><p>Ton entraîneur ${STATS[i].nom}, niveau ${p.coachs[i]}, s’en va. Sa place se libère, l’argent est perdu.</p>${bouton('Le garder', 'data-v="non"', 'jaune')}${bouton('Le renvoyer', 'data-v="oui"')}`);
+    f.el.addEventListener('click', (e) => {
+      const v = (e.target as HTMLElement).closest<HTMLElement>('[data-v]')?.dataset.v;
+      if (!v) return;
+      f.fermer();
+      if (v === 'oui') { renvoyerCoach(p, i); sauver(); peindre(); }
     });
   }
   function aller(o: Onglet, depuis: HTMLElement | null): void {
@@ -256,6 +280,8 @@ export function ecranHub(p: Partie, sauver: () => void, jouer: () => void): void
     else if (a === 'pack' && ouvrirPack(p, el.dataset.i!)) { sauver(); peindre(); montrerTirage(true); }
     else if (a === 'taux') voirTaux();
     else if (a === 'raccrocher') demanderRetraite();
+    else if (a === 'collection') voirCollection();
+    else if (a === 'renvoyer') demanderRenvoi(i);
   });
   peindre(true);
   // Un pack ouvert puis le jeu fermé : le choix attend toujours.

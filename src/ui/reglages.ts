@@ -1,5 +1,5 @@
 /** Réglages du joueur, gardés sur l'appareil. Le stockage peut manquer : le jeu marche sans. */
-export interface Reglages { effets: boolean; sons: boolean; musique: boolean; vite: boolean; succes: string[]; record: { ceintures: number; victoires: number; texte: string } | null }
+export interface Reglages { effets: boolean; sons: boolean; musique: boolean; vite: boolean; succes: string[]; record: { gloire?: number; texte: string } | null }
 // « huit-faces », le premier nom du jeu : changer ces clés effacerait les carrières en cours.
 const CLE = 'huit-faces/reglages-2';
 const CLE_PARTIE = 'huit-faces/partie-2';
