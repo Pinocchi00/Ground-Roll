@@ -1,5 +1,5 @@
 import { AGE_FIN, ORGS } from '../core/donnees.ts';
-import { age, derniers, niveauDe, orgDe, palmares, pro, type Partie, type Suite } from '../core/partie.ts';
+import { derniers, niveauDe, orgDe, palmares, pro, type Partie, type Suite } from '../core/partie.ts';
 import { centre, $, $$, anime, app, argent, arrivee, badge, bilan, bloc, bouton, claquer, compter, confettis, ecouter, entete, esc, largeur, marques, taille, texteRang, vibrer } from './commun.ts';
 import { ceintureOr } from './ceinture.ts';
 import { boutonChoix, brancherChoix, htmlChoix, retourner } from './choix.ts';
@@ -25,7 +25,7 @@ export function ecranResultat(p: Partie, suite: (carte: string | null) => void):
   if (sacre) couronner(p, () => montrer()); else montrer();
 
   function montrer(): void {
-    const fil = filCourant(), aux = r.methode.startsWith('D'), l = largeur(), quoi = age(p) >= AGE_FIN && b.suite !== 'fin' ? ['d', `${AGE_FIN} ans : c’était ton dernier combat`] : SUITES[b.suite], [r0, r1] = b.rang, gain = b.bourse + b.prime + b.interets;
+    const fil = filCourant(), aux = r.methode.startsWith('D'), l = largeur(), quoi = b.dernier && b.suite !== 'fin' ? ['d', `${AGE_FIN} ans : c’était ton dernier combat`] : SUITES[b.suite], [r0, r1] = b.rang, gain = b.bourse + b.prime + b.interets;
     const [x, y] = r.chiffres, min = (s: number): string => `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, '0')}`, pc = (t: number, n: number): string => (n ? `${Math.round((100 * t) / n)} %` : '—');
     const lignes: [string, number, number, string, string][] = [
       ['Coups touchés', x.touches, y.touches, String(x.touches), String(y.touches)], ['Coups lancés', x.lances, y.lances, String(x.lances), String(y.lances)],
@@ -48,7 +48,7 @@ export function ecranResultat(p: Partie, suite: (carte: string | null) => void):
     <div class="bilans arrive">
       <span><small>${pro(p).length ? 'Palmarès pro' : 'Amateur'}</small><b>${bilan(p)}</b>${marques(derniers(p).slice(0, 5))}</span>
       ${p.org ? `<span><small>Rang</small><b class="${r1 < r0 ? 'v' : r1 > r0 ? 'd' : ''}" data-rang>${texteRang(r1)}</b><em>${r1 === r0 ? 'Inchangé' : `${r1 < r0 ? '▲' : '▼'} avant : ${texteRang(r0).toLowerCase()}`}</em></span>` : ''}
-      <span><small>Gagné</small><b class="v" data-gain>+${argent(gain)}</b><em>${[b.prime ? `dont finition ${argent(b.prime)}` : '', b.interets ? `placement ${argent(b.interets)}` : '', gagne ? '' : 'demi-bourse'].filter(Boolean).join(', ')}</em></span></div>
+      <span><small>Gagné</small><b class="v" data-gain>+${argent(gain)}</b><em>${[b.jackpot > 1 ? `jackpot ×${b.jackpot}` : '', b.prime ? `dont finition ${argent(b.prime)}` : '', b.interets ? `placement ${argent(b.interets)}` : '', gagne ? '' : 'demi-bourse'].filter(Boolean).join(', ')}</em></span></div>
     ${notes ? bloc(notes, { titre: 'Les juges' }) : ''}
     ${bloc(`<div class="chif-t"><b>${esc(p.identite.nom)}</b><b>${esc(a.identite.nom)}</b></div><ul class="chif">${lignes.map(([n, u, v, tu, tv]) => { const m = Math.max(0.001, u + v); return `<li><b class="${u > v ? 'on' : ''}">${tu}</b><span class="g"><i style="width:${(100 * u) / m}%"></i></span><small>${n}</small><span><i style="width:${(100 * v) / m}%"></i></span><b class="${v > u ? 'on' : ''}">${tv}</b></li>`; }).join('')}</ul>`, { titre: 'Stats' })}
     </div>

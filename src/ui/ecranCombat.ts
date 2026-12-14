@@ -18,27 +18,28 @@ interface Scene { texte: string; duree: number; grand?: { mot: string; sous: str
 function raconter(f: Fait, noms: [string, string], total: number): Scene {
   const a = 'q' in f ? noms[f.q] : '', b = 'q' in f ? noms[f.q ? 0 : 1] : '';
   switch (f.t) {
-    case 'round': return { texte: f.n === 1 ? 'C’est parti !' : 'Ça repart !', duree: 900, grand: { mot: `Round ${f.n}`, sous: f.n === total ? 'Dernier round' : `sur ${total}` } };
+    case 'round': return { texte: f.n === 1 ? 'C’est parti !' : 'Ça repart !', duree: 620, grand: { mot: `Round ${f.n}`, sous: f.n === total ? 'Dernier round' : `sur ${total}` } };
     case 'coup': return f.touches
-      ? { texte: f.fort ? `${a} touche fort : ${f.nom.toLowerCase()}` : f.touches > 1 ? `${a} enchaîne : ${f.nom.toLowerCase()}` : `${a} place : ${f.nom.toLowerCase()}`, duree: f.fort ? 360 : 190 }
-      : { texte: f.pos === 'debout' ? `${b} esquive tout` : `${b} se protège`, duree: 190 };
+      ? { texte: f.fort ? `${a} touche fort : ${f.nom.toLowerCase()}` : f.touches > 1 ? `${a} enchaîne : ${f.nom.toLowerCase()}` : `${a} place : ${f.nom.toLowerCase()}`, duree: f.fort ? 340 : 70 }
+      : { texte: f.pos === 'debout' ? `${b} esquive tout` : `${b} se protège`, duree: 50 };
+    case 'fauche': return { texte: `${b} tombe, ses jambes ne tiennent plus`, duree: 850, grand: { mot: 'Fauché', sous: `${a} est au-dessus`, pour: f.q } };
     case 'knockdown': return { texte: `${b} va au sol !`, duree: 1200, grand: { mot: 'Knockdown', sous: f.nom, pour: f.q } };
-    case 'ralenti': return { texte: `${a} ralentit, ses jambes lâchent`, duree: 750 };
-    case 'cage': return f.ok ? { texte: `${a} bloque ${b} contre la cage`, duree: 650 } : { texte: `${b} tourne et s’échappe`, duree: 400 };
-    case 'sortie': return { texte: `${a} se décolle de la cage`, duree: 500 };
-    case 'amenee': return f.ok ? { texte: `${a} amène ${b} au sol`, duree: 950, grand: { mot: 'Au sol', sous: `${a} est au-dessus`, pour: f.q } } : { texte: `${b} défend l’amenée`, duree: 480 };
-    case 'renverse': return { texte: `${a} renverse et passe au-dessus`, duree: 850, grand: { mot: 'Renversé', sous: `${a} est au-dessus`, pour: f.q } };
-    case 'releve': return { texte: `${a} se relève`, duree: 550 };
-    case 'soumission': return { texte: f.ok ? `${a} serre, ${b} est pris` : `${b} cherche la sortie`, duree: f.ok ? 1450 : 1500, grand: { mot: f.nom, sous: `${a} cherche l’abandon`, pour: f.q } };
+    case 'ralenti': return { texte: `${a} ralentit, ses jambes lâchent`, duree: 480 };
+    case 'cage': return f.ok ? { texte: `${a} bloque ${b} contre la cage`, duree: 330 } : { texte: `${b} tourne et s’échappe`, duree: 200 };
+    case 'sortie': return { texte: `${a} se décolle de la cage`, duree: 240 };
+    case 'amenee': return f.ok ? { texte: `${a} amène ${b} au sol`, duree: 620, grand: { mot: 'Au sol', sous: `${a} est au-dessus`, pour: f.q } } : { texte: `${b} défend l’amenée`, duree: 240 };
+    case 'renverse': return { texte: `${a} renverse et passe au-dessus`, duree: 560, grand: { mot: 'Renversé', sous: `${a} est au-dessus`, pour: f.q } };
+    case 'releve': return { texte: `${a} se relève`, duree: 260 };
+    case 'soumission': return { texte: f.ok ? `${a} serre, ${b} est pris` : `${b} cherche la sortie`, duree: f.ok ? 1350 : 950, grand: { mot: f.nom, sous: `${a} cherche l’abandon`, pour: f.q } };
     case 'miracle': return { texte: `${a} tient encore debout`, duree: 1200, grand: { mot: 'Miraculé', sous: `${a} survit`, pour: f.q } };
     case 'cloche': {
       const [x, y] = f.points, q: Cote = x > y ? 0 : 1;
-      return { texte: `Fin du ${ORDINAL(f.n)} round`, duree: 1250, grand: { mot: `${x}-${y}`, sous: `${ORDINAL(f.n)} round pour ${noms[q]}`, pour: q } };
+      return { texte: `Fin du ${ORDINAL(f.n)} round`, duree: 820, grand: { mot: `${x}-${y}`, sous: `${ORDINAL(f.n)} round pour ${noms[q]}`, pour: q } };
     }
     case 'fin': {
       const decision = f.methode.startsWith('D'), tape = f.methode === 'Soumission';
       return {
-        texte: decision ? `${a} gagne aux points` : tape ? `${b} abandonne` : `${a} met fin au combat`, duree: decision ? 3200 : 2000,
+        texte: decision ? `${a} gagne aux points` : tape ? `${b} abandonne` : `${a} met fin au combat`, duree: decision ? 2600 : 2000,
         grand: { mot: decision ? a : tape ? (f.q ? 'Tu tapes' : 'Il tape') : f.methode, sous: decision ? f.methode : f.detail, pour: f.q },
       };
     }
@@ -105,7 +106,7 @@ export async function ecranCombat(p: Partie): Promise<void> {
       }
       if (!passe) jouerSon(touche ? (f.fort && dernier ? `fort${i % 2 as 0 | 1}` : `coup${(f.sec + i) % 3 as 0 | 1 | 2}`) : 'esquive', 0, touche ? 1 : 0.5);
       if (f.fort && dernier) { claquer(vies[c], 1.12); vibrer(30); }
-      await fil.attendre(l > 1 ? 125 : 210);
+      await fil.attendre(l > 1 ? (f.fort ? 115 : 85) : f.fort ? 190 : 120);
     }
   }
   /** Les deux noms se percutent, puis l'écran s'ouvre sur la cage. Un toucher passe. */
@@ -124,7 +125,7 @@ export async function ecranCombat(p: Partie): Promise<void> {
     await fil.attendre(500);
     vibrer(50);
     for (const n of $$('strong, .niv', e)) claquer(n, 1.25);
-    await fil.attendre(enjeu ? 1150 : 850);
+    await fil.attendre(enjeu ? 950 : 600);
     const partir = (el: Element, fin: string, ms: number): Promise<unknown> => el.animate([{ transform: 'none' }, { transform: fin }], { duration: ms / fil.vitesse, easing: 'cubic-bezier(.6,0,.9,.5)', fill: 'forwards' }).finished;
     await Promise.all([partir(bande, 'scaleY(0)', 140), partir(moi, 'translateY(-101%)', 300), partir(lui, 'translateY(101%)', 300)]);
     e.remove();
@@ -175,7 +176,7 @@ export async function ecranCombat(p: Partie): Promise<void> {
       repere.innerHTML = `<div class="rep ${f.q ? 'j' : 'r'}"><b style="${taille(mot, 54, largeur() - 34)}">${mot}</b></div>`;
       claquer(repere.firstElementChild, 1.3);
       if (!passe) jouerSon('echappe');
-      await fil.attendre(450);
+      await fil.attendre(300);
     }
   }
   salle(false);

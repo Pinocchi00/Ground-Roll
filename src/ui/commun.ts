@@ -1,4 +1,4 @@
-import { COULEURS, NON_CLASSE, STATS, type Stats } from '../core/donnees.ts';
+import { COULEURS, NON_CLASSE, type Stats } from '../core/donnees.ts';
 import { affiche } from './affiches.ts';
 import { modele, RARETES, texteCarte, type Carte, type Rarete } from '../core/cartes.ts';
 import { palmares, type Issue, type Partie } from '../core/partie.ts';
@@ -15,7 +15,8 @@ export const largeur = (): number => Math.min(innerWidth, 520);
 const NBSP = '\u00a0';
 export const nb = (n: number): string => Math.round(n).toLocaleString('fr-FR').replace(/\s/g, NBSP);
 export const argent = (n: number): string => `${nb(n)}${NBSP}€`;
-export const pourcent = (x: number): string => `${Math.round(x * 100)}${NBSP}%`;
+/** Une chance n'est jamais sûre, ni nulle : le combat reste à faire. */
+export const pourcent = (x: number): string => `${Math.max(1, Math.min(99, Math.round(x * 100)))}${NBSP}%`;
 /** Un nom n'est jamais coupé : il rétrécit pour tenir dans sa largeur. */
 export const taille = (nom: string, base: number, place: number): string => `font-size:${Math.min(base, Math.floor(place / (Math.max(3, nom.length) * 0.43)))}px`;
 
@@ -38,9 +39,22 @@ export const extremes = (s: Stats): [number, number] => [s.indexOf(Math.max(...s
 /** Une rareté, écrite sur sa couleur. */
 export const rarete = (r: Rarete, suite = ''): string => `<span class="rar" style="--k:${RARETES[r].couleur}">${ico('cartes', 15, RARETES[r].couleur)}${RARETES[r].nom}${suite}</span>`;
 
-const STAT = new RegExp(`\\b(${STATS.map((s) => s.nom).join('|')})\\b`, 'g');
-/** L'effet d'une carte, chaque statistique écrite à sa couleur : trois cartes grises ne se ressemblent plus. */
-export const effet = (c: Carte): string => texteCarte(c).replace(STAT, (nom) => `<b style="--s:${COULEURS[STATS.findIndex((s) => s.nom === nom)]}">${nom}</b>`);
+/** Les mots qui comptent, chacun sa couleur, les mêmes que les barres du combat : ce que fait une carte se voit avant de se lire. */
+const MOTS: readonly (readonly [RegExp, string])[] = [
+  [/(?:\d+|\+[\d,]+\u00a0% de|[\d,]+ fois plus de) dégâts/g, '#FF6A5B'],
+  [/\+?\d+ de vie(?: et de souffle)?/g, '#5ADB88'],
+  [/toutes tes stats \+(?:[\d,]+\u00a0%|\d+ points?)/gi, '#F0B220'],
+  [/[Ss]ouffle|s’essouffle(?:s)?/g, '#7CC4FF'],
+  [/[Bb]ourses?(?: \+[\d,]+\u00a0%| ×\d)?/g, '#F0B220'],
+  [/\+\d+ points?/g, '#F0B220'],
+];
+export const effet = (c: Carte): string => {
+  let t = texteCarte(c);
+  // Chaque mot colorié est mis de côté : le suivant ne repasse pas dessus.
+  const faits: string[] = [];
+  for (const [r, k] of MOTS) t = t.replace(r, (mot) => `\u0001${faits.push(`<b style="--s:${k}">${mot}</b>`) - 1}\u0002`);
+  return t.replace(/\u0001(\d+)\u0002/g, (_, i: string) => faits[Number(i)]);
+};
 /** Une carte à jouer : le tour, l'affiche et le bandeau du bas ont la couleur de sa rareté. Le niveau est écrit. */
 export function carte(c: Carte, o: { attr?: string; cls?: string; tag?: string } = {}): string {
   const m = modele(c.id), balise = o.attr ? 'button' : 'div';

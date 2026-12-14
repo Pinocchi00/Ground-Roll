@@ -148,7 +148,7 @@ export function chiffresCarriere(p: Partie): string {
   const v = p.carriere.filter((l) => l.issue === 'V'), par = (m: string): number => v.filter((l) => l.methode.includes(m)).length, t = p.totaux, am = p.carriere.slice(0, p.carriere.length - pro(p).length);
   return paire([
     ['Victoires par KO', par('KO')], ['Par soumission', par('Soumission')], ['Aux points', par('Décision')], ['Meilleure série', t.serie],
-    ['Coups touchés', `${nb(t.touches)}`], ['Précision', t.lances ? pourcent(t.touches / t.lances) : '—'], ['Knockdowns', t.knockdowns], ['Amenées au sol', t.amenees],
+    ['Coups touchés', `${nb(t.touches)}`], ['Précision', t.lances ? `${Math.round((100 * t.touches) / t.lances)} %` : '—'], ['Knockdowns', t.knockdowns], ['Amenées au sol', t.amenees],
     ['Défenses de ceinture', t.defenses], ['Gains', argent(t.gains)], ...(pro(p).length ? [['En amateur', `${am.filter((l) => l.issue === 'V').length}-${am.filter((l) => l.issue === 'D').length}`] as [string, string]] : []),
   ]);
 }

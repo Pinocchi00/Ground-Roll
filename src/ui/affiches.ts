@@ -43,7 +43,7 @@ const poing = (x: number, y: number, k: number, gant: string): string => `<g tra
 /** Une scène plutôt qu'un objet : elle est découpée net par l'octogone, jamais au-delà. */
 const scene = (ciel: string, dessin: string): string => `<g clip-path="url(#scene)">${plat(octo(0, 0, 60), ciel)}${dessin}</g>${trait(octo(0, 0, 50), NOIR, 5)}`;
 /** Le dé de plus : son numéro en grand, et ceux que tu as déjà en dessous. */
-const deDePlus = (n: number, c: string): string => `${vol(octo(0, -8, 36), c)}${chiffre(String(n), 0, -8, 58)}${serie(n - 1, (i) => vol(octo((i - (n - 2) / 2) * 16, 39, 7), BLANC, '', 3))}`;
+const deDePlus = (t: string, n: number, c: string): string => `${vol(octo(0, -8, 36), c)}${chiffre(t, 0, -8, 50)}${serie(n - 1, (i) => vol(octo((i - (n - 2) / 2) * 16, 39, 7), BLANC, '', 3))}`;
 
 export const AFFICHES: Record<string, string> = {
   // ---- Communes
@@ -93,7 +93,7 @@ export const AFFICHES: Record<string, string> = {
   interets: `${[[-34, 2], [0, 4], [34, 7]].map(([x, n]) => serie(n, (i) => vol(rect(x - 16, 33 - i * 11, 32, 11, 3), OR, 'c', 3))).join('')}${vol('M-30-4V-20H-38L-24-38-10-20H-18V-4z', LUTTE)}${brille(20, -42, 8)}`,
 
   // ---- Épiques
-  sixieme: `${deDePlus(6, CIEL)}${brille(-24, -34, 9)}`,
+  sixieme: `${deDePlus('+1', 6, CIEL)}${brille(-24, -34, 9)}`,
   garde: `${plat('M-32-46H32L42-36V2L28 28 0 47-28 28-42 2V-36z', ESQUIVE)}${clair('M-32-46H0V47L-28 28-42 2V-36z', 0.25)}${trait('M-25-33H25L29-29V-1L19 18 0 31-19 18-29-1V-29z', BLANC, 5)}${vol(etoile(0, -2, 17), OR)}${trait('M-32-46H32L42-36V2L28 28 0 47-28 28-42 2V-36z', NOIR, 5)}`,
   frappeur: `${de(0, 0, -21, 25)}${de(1, -28, 20, 25)}${de(2, 28, 20, 25)}`,
   grappleur: `${de(3, 0, -21, 25)}${de(4, -28, 20, 25)}${de(7, 28, 20, 25)}`,
@@ -106,7 +106,7 @@ export const AFFICHES: Record<string, string> = {
   souffle: scene('#2F2350', `${vol(octo(26, -24, 13), OR, '')}${vol('M-8 60L24-14 64 60z', PLOMB, '')}${ombre('M24-14L64 60H30z')}${plat('M24-14L34 5 28 8 23 2 15 5z', BLANC)}${vol('M-70 60L-14-38 42 60z', '#8E6BD6', '')}${ombre('M-14-38L42 60H-2z', 0.36)}${vol('M-14-38L-30-10-22-4-15-11-7-1 3-9z', BLANC, '', 3)}${plat('M-60 30H-30L-24 35H60V60H-60z', BLANC)}${trait('M-44-22H-30M-48-14H-36M34 8H48M30 15H42', BLANC, 4)}`),
 
   // ---- Légendaires
-  septieme: `${deDePlus(7, '#FFD866')}${brille(-24, -34, 9)}${brille(30, 12, 7)}`,
+  septieme: `${vol(octo(0, 0, 42), '#FFD866')}${plat(octo(0, 12, 24), NOIR)}${vol(rect(-17, 12, 34, 16, 4), PLOMB)}${trait('M-9-2V12M9-2V12', ACIER, 4)}${[[-19, -24], [0, -28], [19, -24]].map(([x, y]) => plat(octo(x, y, 5), NOIR)).join('')}${brille(30, -32, 8)}`,
   joker: `${vol(rect(-38, -44, 56, 80, 7), MENTON)}${trait('M-30-36V28', BLANC, 3)}${vol(rect(-18, -36, 58, 82, 7), BLANC, '')}${vol(etoile(11, 6, 23), OR)}${chiffre('J', -9, -25, 20, POING)}${chiffre('J', 31, 35, 20, POING)}${brille(34, -42, 9)}`,
   mur: scene(NOIR, serie(6, (r) => serie(4, (i) => vol(rect(-82 + i * 40 + (r % 2 ? 20 : 0), -52 + r * 18, 38, 16, 3), r === 2 && i === 2 ? OR : r % 2 ? '#9A5BEA' : MENTON, 'h', 2.500))) + brille(12, -13, 9)),
   machine: `${[[-9, 6, 31, ACIER, 0], [33, -27, 16, JAMBE, 22.500]].map(([x, y, r, c, t]) => { const n = r as number, dents = serie(8, (i) => `<path transform="rotate(${i * 45})" d="M${-n * 0.22} ${-n * 1.36}h${n * 0.44}L${n * 0.3} ${-n * 0.9}h${-n * 0.6}z"/>`); return `<g transform="translate(${x} ${y}) rotate(${t})"><g fill="${NOIR}" stroke="${NOIR}" stroke-width="8">${dents}<path d="${octo(0, 0, n)}"/></g><g fill="${c}">${dents}</g>${vol(octo(0, 0, n), c as string, 'h', 0)}${vol(octo(0, 0, n * 0.48), PLAQUE, '')}${plat(octo(0, 0, n * 0.22), OR)}</g>`; }).join('')}`,
@@ -133,7 +133,7 @@ const CADRES: Record<string, readonly [number, number, number]> = {
   blesse: [0, 3, 1.04], chasseur: [0, 0, 0.89], serrure: [0, -4, 1.02], contre: [1, 5, 0.9], colle: [1, -2, 0.97], recup: [0, -4, 0.94],
   marteau: [0, -10, 0.86], coudes: [0, 0, 1], fort: [0, 6, 0.96], interets: [0, -5, 0.83], sixieme: [0, -7, 0.96], garde: [0, 5, 0.94],
   frappeur: [0, -8, 0.93], grappleur: [0, -8, 0.93], forteresse: [0, -10, 0.87], gros: [-5, 0, 0.97], serie: [0, 2, 1.04], titre: [0, 0, 1],
-  coach: [-2, 4, 1.01], eclair: [0, -9, 0.88], souffle: [0, 0, 1], septieme: [0, -11, 0.91], joker: [-4, 2, 0.92], mur: [0, 0, 1],
+  coach: [-2, 4, 1.01], eclair: [0, -9, 0.88], souffle: [0, 0, 1], septieme: [0, 0, 1], joker: [-4, 2, 0.92], mur: [0, 0, 1],
   machine: [-8, 0, 0.82], foudre: [0, 0, 1], boa: [0, -3, 0.89], miracle: [0, 0, 0.93], jackpot: [2, -1, 0.89], huitieme: [0, 0, 1.09],
   roi: [0, -1, 0.85], limite: [-7, 1, 0.96], legende: [0, 8, 0.91], immortel: [0, 0, 1],
 };

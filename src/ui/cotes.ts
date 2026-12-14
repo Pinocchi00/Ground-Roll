@@ -1,5 +1,5 @@
 import type { Stats } from '../core/donnees.ts';
-import { compterVictoires, type Adversaire, type Partie } from '../core/partie.ts';
+import { compterVictoires, rounds, type Adversaire, type Partie } from '../core/partie.ts';
 import { chaqueImage } from './temps.ts';
 
 /**
@@ -8,7 +8,7 @@ import { chaqueImage } from './temps.ts';
  */
 const BUDGET = 3;
 const memo = new Map<string, number>(), enCours = new Map<string, Promise<number>>();
-const cle = (p: Partie, a: Adversaire, s: Stats): string => `${p.org}/${p.carriere.length}/${a.identite.prenom} ${a.identite.nom}/${a.genre}/${a.stats.join()}/${s.join()}/${p.main.map((c) => c.id + c.niv).join()}`;
+const cle = (p: Partie, a: Adversaire, s: Stats): string => `${p.org}/${p.carriere.length}/${a.identite.prenom} ${a.identite.nom}/${a.genre}/${rounds(p, a)}/${a.stats.join()}/${s.join()}/${p.main.map((c) => c.id + c.niv).join()}`;
 
 /** Les chances si elles sont déjà connues. */
 export const coteConnue = (p: Partie, a: Adversaire, s: Stats = p.stats): number | undefined => memo.get(cle(p, a, s));

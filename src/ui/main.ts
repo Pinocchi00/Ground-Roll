@@ -1,6 +1,6 @@
 import './style.css';
-import { AGE_DECLIN, AGE_FIN, COMBATS_PAR_AN, DEFAITES_FIN, DEFAITES_RENVOI, ORGS, RANG_TITRE } from '../core/donnees.ts';
-import { continuer, finDuCombat, nouvellePartie, orgDe, PRIME, rester, signer, victoires, type Partie } from '../core/partie.ts';
+import { AGE_DECLIN, AGE_FIN, COUT_DEFAITE, DEFAITES_FIN, DEFAITES_RENVOI, ORGS, RANG_TITRE } from '../core/donnees.ts';
+import { continuer, DUREE, finDuCombat, NB_COACHS, nouvellePartie, orgDe, PRIME, rester, signer, victoires, type Partie } from '../core/partie.ts';
 import { nouveauxSucces, SUCCES } from '../core/succes.ts';
 import { $, app, bouton, centrerFond, fenetre, iris } from './commun.ts';
 import { teindreTunnel, TUNNEL } from './arene.ts';
@@ -14,9 +14,9 @@ import { garderPartie, garderReglages, lirePartie, reglages } from './reglages.t
 import { ambiance, demarrerSons, jouerAir, reglerSons, taireAir } from './sons.ts';
 import { nouveauFil } from './temps.ts';
 
-let partie: Partie | null = lirePartie<Partie>();
+const gardee = lirePartie<{ version: number }>();
 // Les règles ont changé en profondeur : une carrière d'avant ne peut pas continuer.
-if (partie?.version !== 3) partie = null;
+let partie: Partie | null = gardee?.version === 4 ? gardee as Partie : null;
 const sauver = (): void => garderPartie(partie);
 const graine = (): number => Math.floor(Math.random() * 2 ** 31);
 
@@ -89,11 +89,12 @@ function menu(): void {
     <details><summary>Les règles</summary><ul class="aide">
       <li>À niveau égal, une chance sur deux.</li>
       <li>Les dés pareils rapportent beaucoup plus.</li>
+      <li>${NB_COACHS} entraîneurs au plus.</li>
       <li>Top ${RANG_TITRE} et une victoire : la ceinture s’ouvre.</li>
-      <li>Dans le top 5, ou trop fort pour ton organisation : deux victoires de suite, et les autres t’appellent.</li>
+      <li>Champion, ou trop fort pour ton organisation : deux victoires de suite, et les autres t’appellent.</li>
       <li>Gagner avant la limite : bourse +${PRIME * 100} %.</li>
       <li>${DEFAITES_RENVOI} défaites de suite : ton organisation te lâche. ${DEFAITES_FIN} de suite : fin de carrière.</li>
-      <li>Un an tous les ${COMBATS_PAR_AN} combats. Dès ${AGE_DECLIN} ans, le physique recule. À ${AGE_FIN} ans, c’est fini.</li></ul></details>
+      <li>${DUREE} combats au plus. Chaque défaite t’en coûte ${COUT_DEFAITE}. Dès ${AGE_DECLIN} ans, le physique recule. À ${AGE_FIN} ans, c’est fini.</li></ul></details>
     ${bouton('Écran titre', 'data-v="accueil"')}${bouton('Reprendre', 'data-v="fermer"', 'jaune')}`);
   f.el.addEventListener('click', (e) => {
     const b = (e.target as HTMLElement).closest<HTMLElement>('[data-v]');

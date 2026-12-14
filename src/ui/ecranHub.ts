@@ -2,8 +2,8 @@ import { POINTS_COACH } from '../core/camp.ts';
 import { MODELES, pleine, RARETES, type Carte } from '../core/cartes.ts';
 import { AGE_FIN, DEFAITES_FIN, DEFAITES_RENVOI, NB_DES, niveau, ORGS, PLACES, STATS, style, VICTOIRES_AMATEUR } from '../core/donnees.ts';
 import {
-  age, bourseDe, butinMin, choisirAdversaire, classement, COACH_MAX, declin, defaitesDeSuite, dernierCombat, derniers, equiper, menaceRenvoi, monNiveau, nbDes, nbRelances, niveauDe, orgDe, ouvrirPack, pack, PACKS,
-  payerCoach, poidsPack, prendreCarte, prixCoach, prixPack, prixReserve, prixVente, pro, raccrocher, ranger, rangApres, rangTitre, rounds, statsVues, titreOuvert, vendre, vendreReserve, type Adversaire, type Pack, type Partie, type Rival,
+  age, bourseDe, butinMin, choisirAdversaire, classement, COACH_MAX, declin, defaitesDeSuite, dernierCombat, derniers, equiper, menaceRenvoi, monNiveau, NB_COACHS, nbDes, nbRelances, niveauDe, orgDe, ouvrirPack, pack, PACKS,
+  payerCoach, poidsPack, prendreCarte, prixCoach, prixPack, prixReserve, prixVente, pro, raccrocher, ranger, rangApres, rangTitre, renvoyerCoach, rounds, statsVues, titreOuvert, vendre, vendreReserve, type Adversaire, type Pack, type Partie, type Rival,
 } from '../core/partie.ts';
 import {
   $, $$, anime, app, argent, arrivee, badge, bilan, bloc, bouton, carte, claquer, ecouter, effet, entete, esc, fenetre, largeur, marques, nb, pourcent, rarete, rebond, taille, tailleTitre, texteRang, vibrer,
@@ -190,7 +190,7 @@ export function ecranHub(p: Partie, sauver: () => void, jouer: () => void): void
 
   // ---- Salle ----
   /** Le haut d'un pack : son nom et son sceau. Le même dessin sert à la salle et à l'ouverture. */
-  const sachet = (x: Pack, t = 58): string => `<b>${x.nom}</b><span class="sceau octr" style="--t:${t}px">${SCEAUX[x.id] === undefined ? ico('cartes', t * 0.6) : typeof SCEAUX[x.id] === 'number' ? icoStat(SCEAUX[x.id] as number, t * 0.62, '#0D0B0B') : ico(SCEAUX[x.id] as Icone, t * 0.6)}</span>`;
+  const sachet = (x: Pack, t = 58): string => `<b${t === 58 ? ` style="${taille(x.nom, 27, largeur() / 3 - 24)}"` : ''}>${x.nom}</b><span class="sceau octr" style="--t:${t}px">${SCEAUX[x.id] === undefined ? ico('cartes', t * 0.6) : typeof SCEAUX[x.id] === 'number' ? icoStat(SCEAUX[x.id] as number, t * 0.62, '#0D0B0B') : ico(SCEAUX[x.id] as Icone, t * 0.6)}</span>`;
   function vueSalle(): string {
     const unPack = (id: string): string => {
       const x = pack(id), prix = prixPack(p, id), manque = p.argent < prix;
@@ -201,8 +201,8 @@ export function ecranHub(p: Partie, sauver: () => void, jouer: () => void): void
       ${p.rayon.length ? `<p class="sous">Jusqu’au prochain combat</p><div class="packs arrive">${p.rayon.map(unPack).join('')}</div>` : ''}
       ${bloc(`<ul class="lignes">${STATS.map((s, i) => {
         const x = prixCoach(p, i), n = p.coachs[i];
-        return `<li>${tuile(i, 42)}<span><b>${s.nom}</b><em class="nv">Niv ${n}/${COACH_MAX}</em><small>${x === null ? '' : '▲ '}+${(x === null ? n : n + 1) * POINTS_COACH} à chaque camp où ce dé sort</small></span>${x === null ? '<em class="max">Maximum</em>' : `<button class="btn petit ${p.argent >= x ? 'jaune' : ''}" data-a="coach" data-i="${i}" ${p.argent < x ? 'disabled' : ''} aria-label="Entraîneur ${s.nom}, ${argent(x)}"><span>${argent(x)}</span></button>`}</li>`;
-      }).join('')}</ul>`, { titre: 'Entraîneurs' })}`;
+        return `<li class="${x === null && !n ? 'ferme' : ''}">${tuile(i, 42)}<span><b>${s.nom}</b><em class="nv">Niv ${n}/${COACH_MAX}</em><small>${n ? `+${n * POINTS_COACH} par dé pareil en plus` : x === null ? 'Salle pleine' : `+${POINTS_COACH} par dé pareil en plus`}</small>${n ? `<button class="renvoi" data-a="renvoyer" data-i="${i}">Renvoyer</button>` : ''}</span>${x === null ? (n ? '<em class="max">Maximum</em>' : '') : `<button class="btn petit ${p.argent >= x ? 'jaune' : ''}" data-a="coach" data-i="${i}" ${p.argent < x ? 'disabled' : ''} aria-label="Entraîneur ${s.nom}, ${argent(x)}"><span>${argent(x)}</span></button>`}</li>`;
+      }).join('')}</ul>`, { titre: 'Entraîneurs', ment: `${p.coachs.filter(Boolean).length} sur ${NB_COACHS}` })}`;
   }
   function montrerTirage(neuf: boolean): void {
     const t = p.tirage!, x = pack(t.pack);
@@ -226,6 +226,15 @@ export function ecranHub(p: Partie, sauver: () => void, jouer: () => void): void
       if (!v) return;
       f.fermer();
       if (v === 'oui') { raccrocher(p); sauver(); jouer(); }
+    });
+  }
+  function demanderRenvoi(i: number): void {
+    const f = fenetre(`<h2>Renvoyer</h2><p>Ton entraîneur ${STATS[i].nom}, niveau ${p.coachs[i]}, s’en va. Sa place se libère, l’argent est perdu.</p>${bouton('Le garder', 'data-v="non"', 'jaune')}${bouton('Le renvoyer', 'data-v="oui"')}`);
+    f.el.addEventListener('click', (e) => {
+      const v = (e.target as HTMLElement).closest<HTMLElement>('[data-v]')?.dataset.v;
+      if (!v) return;
+      f.fermer();
+      if (v === 'oui') { renvoyerCoach(p, i); sauver(); peindre(); }
     });
   }
   function aller(o: Onglet, depuis: HTMLElement | null): void {
@@ -256,6 +265,7 @@ export function ecranHub(p: Partie, sauver: () => void, jouer: () => void): void
     else if (a === 'pack' && ouvrirPack(p, el.dataset.i!)) { sauver(); peindre(); montrerTirage(true); }
     else if (a === 'taux') voirTaux();
     else if (a === 'raccrocher') demanderRetraite();
+    else if (a === 'renvoyer') demanderRenvoi(i);
   });
   peindre(true);
   // Un pack ouvert puis le jeu fermé : le choix attend toujours.

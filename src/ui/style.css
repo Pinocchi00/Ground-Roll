@@ -316,6 +316,8 @@ button.carte:active{transform:translateY(-6px)}
 .lignes em{font-weight:700}
 .lignes .nv{font:800 17px/1 var(--titre);color:var(--moi)}
 .lignes .max{padding-right:8px}
+.lignes .ferme{opacity:.5}
+.renvoi{color:var(--gris);font-size:13px;text-decoration:underline;text-underline-offset:3px;padding:9px 12px 9px 0;margin:-4px 0 -7px}
 
 /* Les fenêtres */
 .voile{position:absolute;inset:0;z-index:20;background:rgba(13,11,11,.8);display:grid;place-items:center;padding:12px;overflow:auto}
@@ -698,4 +700,4 @@ button.carte:active{transform:translateY(-6px)}
 @media (max-height:700px){.des:is(.n7,.n8) .de>small,.des:is(.n7,.n8)+.bareme small{display:none}}
 @media (max-height:620px){.de>small{display:none}.des:is(.n7,.n8){padding:0}.des:is(.n7,.n8) .de{--d:50px}.des{gap:5px}.bareme small{display:none}}
 @media (max-width:374px){.chif li{grid-template-columns:38px 1fr 112px 1fr 38px}.carte-i>b{font-size:23px}.btn>span{font-size:26px}.adv-h em{font-size:15px}.tab-n small{display:none}}
-@media (max-width:344px){.adv-c{gap:3px}.adv-c b{font-size:26px}.adv-c small{font-size:12px}.bilans>span{padding-inline:8px 4px}.bilans b{font-size:23px}.bilans .marques{gap:2px}.bilans .marques i{width:14px;height:14px;font-size:12px}}
+@media (max-width:344px){.carte-i>b{font-size:20px}.adv-c{gap:3px}.adv-c b{font-size:26px}.adv-c small{font-size:12px}.bilans>span{padding-inline:8px 4px}.bilans b{font-size:23px}.bilans .marques{gap:2px}.bilans .marques i{width:14px;height:14px;font-size:12px}}

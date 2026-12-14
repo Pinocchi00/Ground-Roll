@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { modele, MODELES } from '../src/core/cartes.ts';
 import { AGE_DECLIN, AGE_DEPART, AGE_FIN, COMBATS_PAR_AN, DEFAITES_FIN, DES_MAX, NIVEAU_DEPART, NON_CLASSE, ORGS, PLACES, STATS, STYLES } from '../src/core/donnees.ts';
 import {
-  ajouterCarte, bourseDe, chancesContre, choisirAdversaire, classement, continuer, declin, defaitesDeSuite, derniers, equiper, finDuCombat, gainsCamp, menaceRenvoi, monNiveau, monterDansLaCage, nbDes, negocier,
-  niveauDe, nouvellePartie, orgDe, ouvrirPack, PACKS, pack, palmares, payerCoach, prendreCarte, primeSignature, pro as combatsPros, prixCoach, prixPack, prixVente, proposer, raccrocher, RAYON, ranger, rangTitre, relancer, rester, rounds, signer,
+  age, ajouterCarte, bourseDe, chancesContre, choisirAdversaire, classement, continuer, declin, defaitesDeSuite, dernierCombat, derniers, DUREE, equiper, finDuCombat, gainsCamp, menaceRenvoi, monNiveau, monterDansLaCage, NB_COACHS, nbDes, negocier,
+  niveauDe, nouvellePartie, orgDe, ouvrirPack, PACKS, pack, palmares, payerCoach, prendreCarte, primeSignature, pro as combatsPros, prixCoach, prixPack, prixVente, proposer, raccrocher, RAYON, ranger, rangTitre, relancer, renvoyerCoach, rester, rounds, signer,
   statsApresCamp, tirerIdentite, titreOuvert, vendre, vendreReserve, type Ligne, type Partie,
 } from '../src/core/partie.ts';
 import { jouerUnTour, type Robot } from '../src/core/robots.ts';
@@ -45,11 +45,11 @@ describe('la carrière', () => {
       expect(p.offres).toHaveLength(3);
     }
   });
-  it('trois victoires amateurs ouvrent deux contrats, et le palmarès pro repart de zéro', () => {
+  it('trois victoires amateurs ouvrent les contrats pros, et le palmarès pro repart de zéro', () => {
     const p = neuve(1);
     for (let i = 0; i < 3; i++) combat(p, true);
     expect(p.phase).toBe('offres');
-    expect(p.contrats.map((c) => c.org)).toHaveLength(2);
+    expect(p.contrats[0].org).toBe(1);
     expect(palmares(p)).toEqual([3, 0]);
     const argent = p.argent;
     signer(p, p.contrats[0].org, 'prime');
@@ -171,10 +171,25 @@ describe('la carrière', () => {
       expect(p.phase).toBe('carriere');
     }
   });
-  it('à 45 ans, tout s’arrête, même champion', () => {
+  it('sans jamais perdre, la carrière va au bout de son temps, même champion', () => {
     const p = pro(14);
     while (p.phase !== 'fin') { combat(p, true); if (p.phase === 'offres') rester(p); }
-    expect(p.carriere).toHaveLength((AGE_FIN - AGE_DEPART) * COMBATS_PAR_AN);
+    expect(p.carriere).toHaveLength(DUREE);
+  });
+  it('une défaite coûte du temps, sans jamais voler le dernier combat', () => {
+    const p = pro(14), ans = age(p);
+    combat(p, false);
+    expect(age(p)).toBeGreaterThan(ans);
+    for (const motif of [[true, false], [false, true], [true, true, false], [false, false, true]]) {
+      const q = pro(15);
+      for (let n = 0, vu = false; (q.phase as string) !== 'fin'; n++) {
+        if (q.phase === 'offres') { rester(q); continue; }
+        if (dernierCombat(q)) vu = true;
+        combat(q, motif[n % motif.length]);
+        if ((q.phase as string) === 'fin') expect(vu).toBe(true);
+      }
+      expect(age(q)).toBeLessThan(AGE_FIN);
+    }
   });
   it('on peut raccrocher entre deux combats', () => { const p = neuve(6); raccrocher(p); expect(p.phase).toBe('fin'); });
 });
@@ -237,9 +252,13 @@ describe('les adversaires proposés', () => {
     };
     const p = vieux(), q = vieux();
     expect(p.phase).toBe('offres');
-    expect(p.contrats.map((c) => c.org)).toEqual([5]);
-    signer(p, 5, 'prime');
-    expect([p.org, p.rang, p.phase]).toEqual([5, 8, 'carriere']);
+    const bas = p.contrats[0].org;
+    expect(p.contrats).toHaveLength(1);
+    expect(bas).toBeLessThan(7);
+    expect(ORGS[bas].bas).toBeLessThanOrEqual(70);
+    expect(ORGS[bas + 1].bas).toBeGreaterThan(70);
+    signer(p, bas, 'prime');
+    expect([p.org, p.rang, p.phase]).toEqual([bas, 8, 'carriere']);
     rester(q);
     expect([q.org, q.phase]).toEqual([7, 'carriere']);
   });
@@ -255,11 +274,13 @@ describe('les adversaires proposés', () => {
     expect(p.bilan!.suite).toBe('renvoi');
     finDuCombat(p);
     continuer(p, null);
-    expect([p.org, p.rang, p.phase]).toEqual([5, 8, 'carriere']);
+    expect([p.rang, p.phase]).toEqual([8, 'carriere']);
+    expect(ORGS[p.org].bas).toBeLessThanOrEqual(70);
+    expect(ORGS[p.org + 1].bas).toBeGreaterThan(70);
   });
   it('personne n’appelle du dessous quand ton niveau suffit', () => {
     const p = pro(4);
-    Object.assign(p, { org: 5, rang: 6, stats: STATS.map(() => 66) });
+    Object.assign(p, { org: 5, rang: 6, stats: STATS.map(() => ORGS[5].bas) });
     proposer(p);
     choisirAdversaire(p, 0);
     p.offres[0].stats = STATS.map(() => 400);
@@ -334,6 +355,16 @@ describe('l’argent et les cartes', () => {
     p.argent = prixCoach(p, 0)!;
     expect(payerCoach(p, 0)).toBe(true);
     expect(p.argent).toBe(0);
+  });
+  it('trois entraîneurs au plus : pour un autre, il faut en renvoyer un', () => {
+    const p = neuve(9);
+    p.argent = 1e6;
+    for (let i = 0; i < NB_COACHS; i++) expect(payerCoach(p, i)).toBe(true);
+    expect(payerCoach(p, 7)).toBe(false);
+    expect(payerCoach(p, 0)).toBe(true);
+    renvoyerCoach(p, 0);
+    expect(p.coachs[0]).toBe(0);
+    expect(payerCoach(p, 7)).toBe(true);
   });
   it('un pack montre plusieurs cartes et n’en donne qu’une', () => {
     for (const x of [...PACKS, ...RAYON]) for (let s = 1; s < 25; s++) {
@@ -437,11 +468,12 @@ it('des carrières entières, sauvées et rechargées à chaque étape, donnent 
 it('une carrière jouée au hasard est courte, une carrière bien jouée est plus longue sans être infinie', () => {
   const duree = (r: Robot): number => {
     const l = Array.from({ length: 30 }, (_, i) => { const p = neuve(i + 1); while (p.phase !== 'fin' && p.carriere.length < 150) jouerUnTour(p, r); return p.carriere.length; }).sort((a, b) => a - b);
-    expect(l[l.length - 1]).toBeLessThanOrEqual((AGE_FIN - AGE_DEPART) * COMBATS_PAR_AN);
+    expect(l[l.length - 1]).toBeLessThanOrEqual(DUREE);
     return l[15];
   };
-  expect(duree('hasard')).toBeLessThan(35);
-  const bon = duree('malin');
-  expect(bon).toBeGreaterThan(30);
-  expect(bon).toBeLessThan(55);
+  const nul = duree('hasard'), bon = duree('malin');
+  expect(nul).toBeGreaterThan(16);
+  expect(nul).toBeLessThan(29);
+  expect(bon).toBeGreaterThan(nul + 2);
+  expect(bon).toBeLessThan(36);
 }, 180_000);
