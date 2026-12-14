@@ -126,8 +126,8 @@ export class Arene {
         this.zoom = 1.18;
         break;
       case 'ralenti': this.pions[f.q].tremble = 1; break;
-      case 'amenee': case 'fauche':
-        if (f.t === 'fauche' || f.ok) {
+      case 'amenee':
+        if (f.ok) {
           const de = this.pions[f.q], a = this.pions[f.q ? 0 : 1];
           this.fleche = { de: { x: de.x, y: de.y }, a: { x: a.x, y: a.y }, t: 0 };
           this.zoom = 1.12;

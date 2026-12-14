@@ -1,12 +1,11 @@
-import { DEFAITES_FIN, GLOIRES, NIVEAU_DEPART, titreGloire, ORGS, STATS, style, STYLES } from '../core/donnees.ts';
+import { NIVEAU_DEPART, ORGS, STATS, style, STYLES } from '../core/donnees.ts';
 import {
-  age, bourseBase, chancesNego, CLAUSES, defaitesDeSuite, monNiveau, negocier, orgDe, orgLigne, palmares, primeSignature, pro, rangTitre, statsDe, tirerIdentite, victoires, defaites,
+  age, bourseBase, chancesNego, CLAUSES, derniers, monNiveau, negocier, orgDe, orgLigne, palmares, primeSignature, pro, rangTitre, statsDe, tirerIdentite, victoires, defaites,
   type Clause, type Depart, type Identite, type Ligne, type Partie,
 } from '../core/partie.ts';
 import type { Hasard } from '../core/rng.ts';
-import { RARETES } from '../core/cartes.ts';
-import { carteDe, DEPARTS, SUCCES, type Succes } from '../core/succes.ts';
-import { $, $$, anime, app, argent, arrivee, badge, bilan, bloc, bouton, centrerFond, claquer, confettis, ecouter, entete, esc, fenetre, largeur, frise, mini, nb, pourcent, taille, texteRang, vibrer } from './commun.ts';
+import { DEPARTS, SUCCES, type Succes } from '../core/succes.ts';
+import { $, $$, anime, app, argent, arrivee, badge, bilan, bloc, bouton, centrerFond, claquer, confettis, ecouter, entete, esc, fenetre, largeur, marques, nb, pourcent, taille, texteRang, vibrer } from './commun.ts';
 import { Barres } from './barres.ts';
 import { ico, tuile } from './icones.ts';
 import { reglages } from './reglages.ts';
@@ -149,39 +148,30 @@ export function chiffresCarriere(p: Partie): string {
   const v = p.carriere.filter((l) => l.issue === 'V'), par = (m: string): number => v.filter((l) => l.methode.includes(m)).length, t = p.totaux, am = p.carriere.slice(0, p.carriere.length - pro(p).length);
   return paire([
     ['Victoires par KO', par('KO')], ['Par soumission', par('Soumission')], ['Aux points', par('Décision')], ['Meilleure série', t.serie],
-    ['Coups touchés', `${nb(t.touches)}`], ['Précision', t.lances ? `${Math.round((100 * t.touches) / t.lances)} %` : '—'], ['Knockdowns', t.knockdowns], ['Amenées au sol', t.amenees],
+    ['Coups touchés', `${nb(t.touches)}`], ['Précision', t.lances ? pourcent(t.touches / t.lances) : '—'], ['Knockdowns', t.knockdowns], ['Amenées au sol', t.amenees],
     ['Défenses de ceinture', t.defenses], ['Gains', argent(t.gains)], ...(pro(p).length ? [['En amateur', `${am.filter((l) => l.issue === 'V').length}-${am.filter((l) => l.issue === 'D').length}`] as [string, string]] : []),
   ]);
 }
 /** Chaque combat, du plus récent au plus ancien : qui c'était, son palmarès, son niveau face au tien. */
 export const histoire = (p: Partie): string => `<ul class="histo">${[...p.carriere].reverse().map((x: Ligne) => `<li><i class="octr ${x.issue === 'V' ? 'v' : 'd'}">${x.issue}</i><span><b>${esc(x.identite.nom)} <em>${x.v}-${x.d}</em></b><small>${esc(x.identite.surnom)}</small><small>${x.methode}${x.methode.startsWith('D') ? '' : `, round ${x.round}`}</small><small style="color:${ORGS[x.org].couleur}">${orgLigne(p, x).nom}</small></span>${x.titre ? ico('ceinture', 24) : ''}<span class="nvx"><b class="m">${x.moi}</b><b class="l">${x.niveau}</b></span></li>`).join('')}</ul>`;
-export const listeSucces = (gagnes: readonly string[]): string => `<ul class="succes">${SUCCES.map((s) => { const c = carteDe(s.id); return `<li class="${gagnes.includes(s.id) ? 'on' : ''}">${ico('ko', 20)}<span><b>${s.nom}</b><small>${s.texte}</small>${c ? `<small class="ouvre-c" style="--k:${RARETES[c.rar].couleur}">${c.nom}</small>` : ''}</span></li>`; }).join('')}</ul>`;
-/** La gloire d'une carrière : son titre, et ce qu'il manque pour le suivant. */
-export function jaugeGloire(n: number): string {
-  const suivant = GLOIRES.find(([x]) => x > n), bas = [...GLOIRES].reverse().find(([x]) => x <= n)![0];
-  return `<div class="jauge arrive"><small>Gloire : ${titreGloire(n)}</small><span><i style="width:${suivant ? (100 * (n - bas)) / (suivant[0] - bas) : 100}%"></i></span><b>${nb(n)}${suivant ? `/${nb(suivant[0])}` : ''}</b>${suivant ? `<em>Ensuite : ${suivant[1]}</em>` : ''}</div>`;
-}
+export const listeSucces = (gagnes: readonly string[]): string => `<ul class="succes">${SUCCES.map((s) => `<li class="${gagnes.includes(s.id) ? 'on' : ''}">${ico('ko', 20)}<span><b>${s.nom}</b><small>${s.texte}</small></span></li>`).join('')}</ul>`;
 
-export const resume = (p: Partie): string => `${bilan(p)}, ${titreGloire(p.gloire).toLowerCase()}, ${nb(p.gloire)} de gloire`;
+export const resume = (p: Partie): string => `${bilan(p)}${p.ceintures.length ? `, champion ${ORGS[Math.max(...p.ceintures)].nom}` : ''}, niveau ${p.niveauMax}`;
 
 export function ecranFin(p: Partie, record: boolean, neufs: readonly Succes[], nouvelle: () => void): void {
   const z = app(), gagnes = p.carriere.filter((l) => l.issue === 'V').sort((a, b) => b.niveau - a.niveau), belle = gagnes[0], haute = Math.max(...p.carriere.map((l) => l.org), 0), [v, d] = palmares(p);
   const total = reglages.succes.length, ouverts = DEPARTS.filter((x) => x.succes <= total && x.succes > total - neufs.length && x.succes > 0), prochain = DEPARTS.find((x) => x.succes > total);
   const cellule = (t: string, x: string | number): string => `<span><small>${t}</small><b>${x}</b></span>`;
-  // Comment l'histoire finit : le dernier combat, gagné ou perdu, ou la série de trop.
-  const der = p.carriere[p.carriere.length - 1], sortie = !der || !pro(p).length ? '' : defaitesDeSuite(p) >= DEFAITES_FIN ? `${DEFAITES_FIN} défaites de suite : plus personne ne t’appelle` : der.issue === 'V' ? `Tu pars sur une victoire contre ${esc(der.identite.nom)}` : `Battu par ${esc(der.identite.nom)} pour ton dernier combat`;
   const titre = p.ceintures.length ? `Champion ${ORGS[Math.max(...p.ceintures)].nom}` : haute ? `Jusqu’au ${ORGS[haute].nom}` : 'Resté amateur';
   z.className = 'fin';
   z.innerHTML = `${entete('Fin de carrière', null)}<div class="corps">
-    <div class="verdict"><div class="verdict-i"><span class="v-titre">${titreGloire(p.gloire)}</span><strong class="v-nom" style="${taille(p.identite.nom, 74, largeur() - 60)}">${esc(p.identite.nom)}</strong><em class="v-sur">« ${esc(p.identite.surnom)} »</em><span class="v-com"><b>${v}-${d}</b>${titre}</span>${frise(p)}</div></div>
-    ${sortie ? `<div class="suite ${der.issue === 'V' ? 'v' : ''}" style="${taille(sortie, 26, largeur() * 1.7)}">${sortie}</div>` : ''}
+    <div class="verdict"><div class="verdict-i"><strong class="v-nom" style="${taille(p.identite.nom, 74, largeur() - 60)}">${esc(p.identite.nom)}</strong><em class="v-sur">« ${esc(p.identite.surnom)} »</em><span class="v-com"><b>${v}-${d}</b>${titre}</span>${marques(derniers(p))}</div></div>
     ${record ? `<div class="suite or">${ico('ko', 26)}Ta meilleure carrière</div>` : ''}
     <div class="bilans arrive">${cellule('Âge', `${age(p)} ans`)}${cellule('Combats', victoires(p) + defaites(p))}${cellule('Niveau max', p.niveauMax)}${cellule('Ceintures', p.ceintures.length)}</div>
-    ${jaugeGloire(p.gloire)}
-    ${neufs.length ? bloc(`<ul class="succes">${neufs.map((s) => `<li class="on neuf">${ico('ko', 22)}<span><b>${s.nom}</b><small>${s.texte}</small></span>${carteDe(s.id) ? mini({ id: carteDe(s.id)!.id, niv: 1 }) : ''}</li>`).join('')}</ul>${ouverts.map((x) => `<p class="gain">${ico('de', 30, '#F0B220')}<span><small>Nouveau départ</small><b>${x.nom}</b>${x.texte}</span></p>`).join('')}`, { titre: 'Succès gagnés', ment: `${total} sur ${SUCCES.length}`, cls: 'dore' }) : ''}
+    ${neufs.length ? bloc(`<ul class="succes">${neufs.map((s) => `<li class="on neuf">${ico('ko', 22)}<span><b>${s.nom}</b><small>${s.texte}</small></span></li>`).join('')}</ul>${ouverts.map((x) => `<p class="gain">${ico('de', 30, '#F0B220')}<span><small>Nouveau départ</small><b>${x.nom}</b>${x.texte}</span></p>`).join('')}`, { titre: 'Succès gagnés', ment: `${total} sur ${SUCCES.length}`, cls: 'dore' }) : ''}
     ${prochain ? `<div class="jauge arrive"><small>Prochain départ : ${prochain.nom}</small><span><i style="width:${(100 * total) / prochain.succes}%"></i></span><b>${total}/${prochain.succes} succès</b></div>` : ''}
     ${p.carriere.length ? bloc(courbe(p), { titre: 'Ta courbe' }) : ''}
-    ${p.ceintures.length ? bloc(ceintures(p), { titre: 'Ceintures', ment: `${p.ceintures.length} sur ${ORGS.length}` }) : ''}
+    ${p.ceintures.length ? bloc(ceintures(p), { titre: 'Ceintures', ment: `${p.ceintures.length} sur ${ORGS.length - 1}` }) : ''}
     ${belle ? bloc(`<div class="belle">${badge(belle.niveau, 'lui', 50)}<span><strong>${esc(belle.identite.nom)}</strong><small>« ${esc(belle.identite.surnom)} », ${belle.v}-${belle.d}</small><small>${belle.methode}, ${orgLigne(p, belle).nom}. Tu étais niveau ${belle.moi}.</small></span></div>`, { titre: 'Ta plus belle victoire' }) : ''}
     ${p.carriere.length ? bloc(chiffresCarriere(p), { titre: 'Stats' }) + bloc(histoire(p), { titre: 'Palmarès' }) : ''}
     </div><div class="action">${bouton(`Nouvelle carrière ${ico('fleche', 20)}`, 'data-a="nouvelle"', 'jaune')}</div>`;

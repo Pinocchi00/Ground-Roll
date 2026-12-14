@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { modele, MODELES } from '../src/core/cartes.ts';
-import { AGE_DECLIN, AGE_DEPART, AGE_FIN, COMBATS_PAR_AN, COUT_DEFAITE, DEFAITES_FIN, DES_MAX, NIVEAU_DEPART, NON_CLASSE, ORGS, PLACES, STATS, STYLES } from '../src/core/donnees.ts';
+import { AGE_DECLIN, AGE_DEPART, AGE_FIN, COMBATS_PAR_AN, DEFAITES_FIN, DES_MAX, NIVEAU_DEPART, NON_CLASSE, ORGS, PLACES, STATS, STYLES } from '../src/core/donnees.ts';
 import {
-  adversaire, age, ajouterCarte, bourseDe, cartesDuCamp, dernierCombat, DUREE, failles, formeCamp, moi, NB_COACHS, nbChoix, noterSucces, renvoyerCoach, resteAFaire, chancesContre, choisirAdversaire, classement, continuer, declin, defaitesDeSuite, derniers, equiper, finDuCombat, gainsCamp, menaceRenvoi, monNiveau, monterDansLaCage, nbDes, negocier,
+  ajouterCarte, bourseDe, chancesContre, choisirAdversaire, classement, continuer, declin, defaitesDeSuite, derniers, equiper, finDuCombat, gainsCamp, menaceRenvoi, monNiveau, monterDansLaCage, nbDes, negocier,
   niveauDe, nouvellePartie, orgDe, ouvrirPack, PACKS, pack, palmares, payerCoach, prendreCarte, primeSignature, pro as combatsPros, prixCoach, prixPack, prixVente, proposer, raccrocher, RAYON, ranger, rangTitre, relancer, rester, rounds, signer,
   statsApresCamp, tirerIdentite, titreOuvert, vendre, vendreReserve, type Ligne, type Partie,
 } from '../src/core/partie.ts';
@@ -45,11 +45,11 @@ describe('la carrière', () => {
       expect(p.offres).toHaveLength(3);
     }
   });
-  it('trois victoires amateurs ouvrent les contrats pros, et le palmarès pro repart de zéro', () => {
+  it('trois victoires amateurs ouvrent deux contrats, et le palmarès pro repart de zéro', () => {
     const p = neuve(1);
     for (let i = 0; i < 3; i++) combat(p, true);
     expect(p.phase).toBe('offres');
-    expect(p.contrats[0].org).toBe(1);
+    expect(p.contrats.map((c) => c.org)).toHaveLength(2);
     expect(palmares(p)).toEqual([3, 0]);
     const argent = p.argent;
     signer(p, p.contrats[0].org, 'prime');
@@ -171,51 +171,12 @@ describe('la carrière', () => {
       expect(p.phase).toBe('carriere');
     }
   });
-  it('sans jamais perdre, la carrière va au bout de son temps, même champion', () => {
+  it('à 45 ans, tout s’arrête, même champion', () => {
     const p = pro(14);
     while (p.phase !== 'fin') { combat(p, true); if (p.phase === 'offres') rester(p); }
-    expect(p.carriere).toHaveLength(DUREE);
-    expect(p.totaux.adieu).toBe(true);
+    expect(p.carriere).toHaveLength((AGE_FIN - AGE_DEPART) * COMBATS_PAR_AN);
   });
-  it('une défaite coûte du temps, sans jamais voler le dernier combat', () => {
-    const p = pro(14);
-    const avant = resteAFaire(p), ans = age(p);
-    combat(p, false);
-    expect(resteAFaire(p)).toBe(avant - 1 - COUT_DEFAITE);
-    expect(age(p)).toBeGreaterThan(ans);
-    // Une victoire sur trois jusqu'au bout : quel que soit l'ordre, le dernier combat est toujours annoncé.
-    for (const motif of [[true, false], [false, true], [true, true, false], [false, false, true]]) {
-      const q = pro(15);
-      for (let n = 0, vu = false; (q.phase as string) !== 'fin'; n++) {
-        if (q.phase === 'offres') { rester(q); continue; }
-        if (dernierCombat(q)) vu = true;
-        combat(q, motif[n % motif.length]);
-        if ((q.phase as string) === 'fin') expect(vu).toBe(true);
-      }
-      expect(age(q)).toBeLessThan(AGE_FIN);
-    }
-  });
-  it('raccrocher annonce un dernier combat, qui compte double ; un amateur s’arrête là', () => {
-    const a = neuve(6);
-    raccrocher(a);
-    expect(a.phase).toBe('fin');
-    const p = pro(6), q = structuredClone(p);
-    raccrocher(p);
-    expect([p.phase, dernierCombat(p), rounds(p, p.offres[0]), dernierCombat(q)]).toEqual(['carriere', true, 5, false]);
-    combat(p, true);
-    expect([p.phase, p.totaux.adieu]).toEqual(['fin', true]);
-    expect(p.gloire).toBeGreaterThan(q.gloire);
-  });
-  it('la troisième victoire amateur se joue pour une ceinture', () => {
-    const p = neuve(2);
-    combat(p, true);
-    expect(p.offres.some((a) => a.genre === 'titre')).toBe(false);
-    combat(p, true);
-    combat(p, true, p.offres.findIndex((a) => a.genre === 'titre'));
-    expect(p).toMatchObject({ ceintures: [0], champion: true, phase: 'offres' });
-    signer(p, 1, 'prime');
-    expect(p).toMatchObject({ champion: false, org: 1 });
-  });
+  it('on peut raccrocher entre deux combats', () => { const p = neuve(6); raccrocher(p); expect(p.phase).toBe('fin'); });
 });
 
 describe('les contrats', () => {
@@ -276,13 +237,9 @@ describe('les adversaires proposés', () => {
     };
     const p = vieux(), q = vieux();
     expect(p.phase).toBe('offres');
-    const bas = p.contrats[0].org;
-    expect(p.contrats).toHaveLength(1);
-    expect(bas).toBeLessThan(7);
-    expect(ORGS[bas].bas).toBeLessThanOrEqual(70);
-    expect(ORGS[bas + 1].bas).toBeGreaterThan(70);
-    signer(p, bas, 'prime');
-    expect([p.org, p.rang, p.phase]).toEqual([bas, 8, 'carriere']);
+    expect(p.contrats.map((c) => c.org)).toEqual([5]);
+    signer(p, 5, 'prime');
+    expect([p.org, p.rang, p.phase]).toEqual([5, 8, 'carriere']);
     rester(q);
     expect([q.org, q.phase]).toEqual([7, 'carriere']);
   });
@@ -298,13 +255,11 @@ describe('les adversaires proposés', () => {
     expect(p.bilan!.suite).toBe('renvoi');
     finDuCombat(p);
     continuer(p, null);
-    expect([p.rang, p.phase]).toEqual([8, 'carriere']);
-    expect(ORGS[p.org].bas).toBeLessThanOrEqual(70);
-    expect(ORGS[p.org + 1].bas).toBeGreaterThan(70);
+    expect([p.org, p.rang, p.phase]).toEqual([5, 8, 'carriere']);
   });
   it('personne n’appelle du dessous quand ton niveau suffit', () => {
     const p = pro(4);
-    Object.assign(p, { org: 5, rang: 6, stats: STATS.map(() => ORGS[5].bas) });
+    Object.assign(p, { org: 5, rang: 6, stats: STATS.map(() => 66) });
     proposer(p);
     choisirAdversaire(p, 0);
     p.offres[0].stats = STATS.map(() => 400);
@@ -355,20 +310,6 @@ describe('le camp', () => {
     expect(relancer(p)).toBe(false);
     expect(c).toEqual(avant);
   });
-  it('la forme se compte une fois, dans la cage, et les cartes du lancer s’allument', () => {
-    const p = neuve(7);
-    choisirAdversaire(p, 0);
-    const a = adversaire(p), [f] = failles(a), autre = STATS.findIndex((_, i) => !failles(a).includes(i));
-    expect(a.stats[f]).toBe(Math.min(...a.stats));
-    p.camp!.des = [f, f, f, f, f];
-    const fort = formeCamp(p);
-    p.camp!.des = [autre, autre, autre, autre, autre];
-    expect(fort).toBeCloseTo(2 * formeCamp(p));
-    expect(moi(p, a, p.stats, fort).effets.tout).toBeCloseTo(fort);
-    expect(chancesContre(p, a, p.stats, 800, fort)).toBeGreaterThan(chancesContre(p, a, p.stats, 800) + 0.1);
-    p.main = [{ id: 'brelans', niv: 1 }, { id: 'paires', niv: 1 }];
-    expect(cartesDuCamp(p).map((d) => d.cle)).toEqual(['formeTrois']);
-  });
   it('huit dés au plus', () => {
     const p = neuve(1);
     for (const m of MODELES.filter((x) => x.cle === 'des')) for (let k = 0; k < m.max; k++) ajouterCarte(p, m.id);
@@ -394,17 +335,6 @@ describe('l’argent et les cartes', () => {
     expect(payerCoach(p, 0)).toBe(true);
     expect(p.argent).toBe(0);
   });
-  it('trois entraîneurs au plus : pour un autre, il faut en renvoyer un', () => {
-    const p = neuve(9);
-    p.argent = 1e6;
-    for (let i = 0; i < NB_COACHS; i++) expect(payerCoach(p, i)).toBe(true);
-    expect(payerCoach(p, 7)).toBe(false);
-    expect(payerCoach(p, 0)).toBe(true);
-    renvoyerCoach(p, 0);
-    expect(p.coachs[0]).toBe(0);
-    expect(payerCoach(p, 7)).toBe(true);
-  });
-  it('un combat sûr montre moins de cartes qu’un combat dur', () => { const p = pro(3); expect(nbChoix(p, 0)).toBeLessThan(nbChoix(p, 1)); });
   it('un pack montre plusieurs cartes et n’en donne qu’une', () => {
     for (const x of [...PACKS, ...RAYON]) for (let s = 1; s < 25; s++) {
       const p = neuve(s);
@@ -477,14 +407,6 @@ describe('les succès', () => {
   it('aucun n’est donné au départ, quel que soit le départ choisi', () => {
     for (const d of DEPARTS) expect(nouveauxSucces(nouvellePartie(3, tirerIdentite({ s: 3 }), d.id), []).map((s) => s.id), d.id).toEqual(d.id === 'epique' ? ['epique'] : []);
   });
-  it('ouvrent leur carte dans la carrière en cours', () => {
-    const m = MODELES.find((x) => x.succes)!, p = nouvellePartie(3, tirerIdentite({ s: 3 }), 'rien', []);
-    expect(p.verrous).toContain(m.id);
-    noterSucces(p, [m.succes!], [m.succes!]);
-    expect(p.verrous).not.toContain(m.id);
-    expect(p.annonces).toEqual([m.succes]);
-    for (const x of MODELES) if (x.succes) expect(SUCCES.map((s) => s.id), x.nom).toContain(x.succes);
-  });
   it('ne tombent qu’une fois', () => {
     const p = pro(11), l = nouveauxSucces(p, []);
     expect(l.map((s) => s.id)).toContain('pro');
@@ -515,13 +437,11 @@ it('des carrières entières, sauvées et rechargées à chaque étape, donnent 
 it('une carrière jouée au hasard est courte, une carrière bien jouée est plus longue sans être infinie', () => {
   const duree = (r: Robot): number => {
     const l = Array.from({ length: 30 }, (_, i) => { const p = neuve(i + 1); while (p.phase !== 'fin' && p.carriere.length < 150) jouerUnTour(p, r); return p.carriere.length; }).sort((a, b) => a - b);
-    expect(l[l.length - 1]).toBeLessThanOrEqual(DUREE);
+    expect(l[l.length - 1]).toBeLessThanOrEqual((AGE_FIN - AGE_DEPART) * COMBATS_PAR_AN);
     return l[15];
   };
-  // Une vingtaine de combats pour qui joue n'importe comment, une trentaine pour qui joue bien. Quarante, il faut ne presque jamais perdre.
-  const nul = duree('hasard'), bon = duree('malin');
-  expect(nul).toBeGreaterThan(16);
-  expect(nul).toBeLessThan(27);
-  expect(bon).toBeGreaterThan(nul + 3);
-  expect(bon).toBeLessThan(36);
+  expect(duree('hasard')).toBeLessThan(35);
+  const bon = duree('malin');
+  expect(bon).toBeGreaterThan(30);
+  expect(bon).toBeLessThan(55);
 }, 180_000);

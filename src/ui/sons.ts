@@ -141,7 +141,7 @@ export function sonDuFait(f: Fait): Son | null {
     case 'ralenti': return 'fort1';
     case 'cage': return f.ok ? 'cage' : 'esquive';
     case 'amenee': return f.ok ? 'sol' : 'esquive';
-    case 'renverse': case 'fauche': return 'sol';
+    case 'renverse': return 'sol';
     case 'sortie': case 'releve': return 'releve';
     case 'soumission': return 'soumission';
     case 'miracle': return 'miracle';

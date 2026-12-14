@@ -1,7 +1,6 @@
 import './style.css';
-import { FAILLE } from '../core/camp.ts';
-import { AGE_DECLIN, AGE_FIN, COUT_DEFAITE, DEFAITES_FIN, DEFAITES_RENVOI, ORGS, RANG_TITRE } from '../core/donnees.ts';
-import { continuer, DUREE, finDuCombat, NB_COACHS, nouvellePartie, noterSucces, orgDe, PRIME, rester, signer, type Partie } from '../core/partie.ts';
+import { AGE_DECLIN, AGE_FIN, COMBATS_PAR_AN, DEFAITES_FIN, DEFAITES_RENVOI, ORGS, RANG_TITRE } from '../core/donnees.ts';
+import { continuer, finDuCombat, nouvellePartie, orgDe, PRIME, rester, signer, victoires, type Partie } from '../core/partie.ts';
 import { nouveauxSucces, SUCCES } from '../core/succes.ts';
 import { $, app, bouton, centrerFond, fenetre, iris } from './commun.ts';
 import { teindreTunnel, TUNNEL } from './arene.ts';
@@ -15,9 +14,9 @@ import { garderPartie, garderReglages, lirePartie, reglages } from './reglages.t
 import { ambiance, demarrerSons, jouerAir, reglerSons, taireAir } from './sons.ts';
 import { nouveauFil } from './temps.ts';
 
-// Les règles ont changé en profondeur : une carrière d'avant ne peut pas continuer. Les succès et le record restent.
-const gardee = lirePartie<{ version: number }>();
-let partie = gardee?.version === 4 ? gardee as Partie : null;
+let partie: Partie | null = lirePartie<Partie>();
+// Les règles ont changé en profondeur : une carrière d'avant ne peut pas continuer.
+if (partie?.version !== 3) partie = null;
 const sauver = (): void => garderPartie(partie);
 const graine = (): number => Math.floor(Math.random() * 2 ** 31);
 
@@ -47,7 +46,7 @@ function accueil(): void {
 function creation(): void {
   taireAir();
   ecran(() => ecranCreation({ s: graine() }, (i, d) => {
-    partie = nouvellePartie(graine(), i, d, reglages.succes);
+    partie = nouvellePartie(graine(), i, d);
     avancer();
   }));
 }
@@ -64,7 +63,7 @@ function jouer(): void {
   teindre(orgDe(p).couleur);
   // Les succès se gagnent en route ; la fin de carrière les annonce tous ensemble.
   const neufs = nouveauxSucces(p, reglages.succes);
-  if (neufs.length) { const ids = neufs.map((s) => s.id); reglages.succes = [...reglages.succes, ...ids]; noterSucces(p, ids, reglages.succes); garderReglages(); sauver(); }
+  if (neufs.length) { const ids = neufs.map((s) => s.id); reglages.succes = [...reglages.succes, ...ids]; p.succes.push(...ids); garderReglages(); sauver(); }
   ambiance(p.phase === 'combat' ? 'combat' : 'camp');
   ecran(() => {
     if (p.phase === 'carriere') ecranHub(p, sauver, () => iris(jouer));
@@ -73,11 +72,12 @@ function jouer(): void {
     else if (p.phase === 'resultat') ecranResultat(p, (c) => { taireAir(); continuer(p, c); avancer(); });
     else if (p.phase === 'offres') ecranOffres(p, (org, c) => { signer(p, org, c); avancer(); }, () => { rester(p); avancer(); }, sauver);
     else {
-      const r = reglages.record, mieux = p.gloire > (r?.gloire ?? 0);
-      if (mieux) { reglages.record = { gloire: p.gloire, texte: `${p.identite.nom}, ${resume(p)}` }; garderReglages(); }
+      const r = reglages.record, v = victoires(p), c = p.ceintures.length;
+      const mieux = v > 0 && (!r || c > r.ceintures || (c === r.ceintures && v > r.victoires));
+      if (mieux) { reglages.record = { ceintures: c, victoires: v, texte: `${p.identite.nom}, ${resume(p)}` }; garderReglages(); }
       jouerAir('adieu');
       // Une toute première carrière sans ceinture n'a rien à battre : on ne la fête pas.
-      ecranFin(p, mieux && (r !== null || p.ceintures.length > 0), SUCCES.filter((s) => p.succes.includes(s.id)), () => { partie = null; sauver(); iris(creation); });
+      ecranFin(p, mieux && (r !== null || c > 0), SUCCES.filter((s) => p.succes.includes(s.id)), () => { partie = null; sauver(); iris(creation); });
     }
   });
 }
@@ -88,15 +88,12 @@ function menu(): void {
     ${reglage('sons', 'Sons')}${reglage('musique', 'Musique')}${reglage('effets', 'Mouvement et vibrations')}
     <details><summary>Les règles</summary><ul class="aide">
       <li>À niveau égal, une chance sur deux.</li>
-      <li>Des dés pareils donnent de la forme pour ce soir, et des points pour toujours.</li>
-      <li>Sur un point faible de l’adversaire, la forme compte ×${FAILLE}.</li>
-      <li>${NB_COACHS} entraîneurs au plus.</li>
+      <li>Les dés pareils rapportent beaucoup plus.</li>
       <li>Top ${RANG_TITRE} et une victoire : la ceinture s’ouvre.</li>
-      <li>Champion, ou trop fort pour ton organisation : deux victoires de suite, et les autres t’appellent.</li>
+      <li>Dans le top 5, ou trop fort pour ton organisation : deux victoires de suite, et les autres t’appellent.</li>
       <li>Gagner avant la limite : bourse +${PRIME * 100} %.</li>
       <li>${DEFAITES_RENVOI} défaites de suite : ton organisation te lâche. ${DEFAITES_FIN} de suite : fin de carrière.</li>
-      <li>${DUREE} combats au plus. Chaque défaite t’en coûte ${COUT_DEFAITE}.</li>
-      <li>Dès ${AGE_DECLIN} ans, le physique recule. À ${AGE_FIN} ans, c’est fini.</li></ul></details>
+      <li>Un an tous les ${COMBATS_PAR_AN} combats. Dès ${AGE_DECLIN} ans, le physique recule. À ${AGE_FIN} ans, c’est fini.</li></ul></details>
     ${bouton('Écran titre', 'data-v="accueil"')}${bouton('Reprendre', 'data-v="fermer"', 'jaune')}`);
   f.el.addEventListener('click', (e) => {
     const b = (e.target as HTMLElement).closest<HTMLElement>('[data-v]');

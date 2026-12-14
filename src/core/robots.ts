@@ -1,7 +1,7 @@
-import { modele, valeur, type Carte, type Cle } from './cartes.ts';
+import { modele, valeur, type Carte } from './cartes.ts';
 import { PLACES } from './donnees.ts';
 import {
-  chancesContre, choisirAdversaire, continuer, failles, finDuCombat, monNiveau, monterDansLaCage, niveauDuRang, ouvrirPack, payerCoach, prendreCarte, prixCoach, prixPack, proposer, relancer, rester, signer, vendreReserve, type Partie,
+  chancesContre, choisirAdversaire, continuer, finDuCombat, monNiveau, monterDansLaCage, niveauDuRang, ouvrirPack, payerCoach, prendreCarte, prixCoach, prixPack, proposer, relancer, rester, signer, vendreReserve, type Partie,
 } from './partie.ts';
 import { entier } from './rng.ts';
 
@@ -9,7 +9,7 @@ import { entier } from './rng.ts';
 export type Robot = 'hasard' | 'prudent' | 'malin' | 'expert';
 
 /** Ce que vaut une carte pour la suite de la carrière : sa force au combat, ou ce qu'elle fait gagner au camp. */
-const CAMP: Partial<Record<Cle, number>> = { formePaire: 1, formeTrois: 0.8, formeVarie: 0.05, carre: 0.006, faille: 0.06, toutFaille: 0.15, joker: 0.08, camp: 0.4, coach: 0.03, relances: 0.07, des: 0.11, pipe: 0.1, bourse: 0.06, finition: 0.02, prix: 0.06, interets: 0.2, jackpot: 0.01, titre: 0.3, fort: 0.3, serie: 4, ceintures: 1, limite: 4 };
+const CAMP: Partial<Record<string, number>> = { paire: 0.012, brelan: 0.01, carre: 0.006, varie: 0.004, gros: 0.16, joker: 0.07, points: 0.45, coach: 0.03, relances: 0.06, des: 0.09, bourse: 0.06, finition: 0.02, prix: 0.06, interets: 0.2 };
 function merite(p: Partie, c: Carte): number {
   const { cle } = modele(c.id), main = p.main;
   p.main = main.filter((x) => x.id !== c.id);
@@ -17,7 +17,8 @@ function merite(p: Partie, c: Carte): number {
   p.main = [...p.main, c];
   const avec = monNiveau(p);
   p.main = main;
-  return avec / sans - 1 + (CAMP[cle] ?? 0) * valeur(c);
+  const k = typeof cle === 'string' ? (CAMP[cle] ?? (cle === 'titre' || cle === 'fort' ? 0.3 : cle === 'serie' ? 4 : 0)) * valeur(c) : 0;
+  return avec / sans - 1 + k;
 }
 function ranger(p: Partie): void {
   const tout = [...p.main, ...p.reserve];
@@ -37,14 +38,14 @@ export function jouerUnTour(p: Partie, r: Robot): void {
     if (r !== 'hasard') depenser(p, r);
     const c = p.offres.map((a) => chancesContre(p, a, p.stats, 80));
     // Le malin et l'expert vont au combat le plus haut qu'ils gagnent assez souvent.
-    const seuil = (i: number): number => (r !== 'expert' ? 0.45 : p.offres[i].genre === 'titre' ? 0.3 : 0.4), bon = [2, 1, 0].find((i) => c[i] >= seuil(i)), sur = c.indexOf(Math.max(...c));
+    const seuil = r === 'expert' ? 0.5 : 0.45, bon = [2, 1, 0].find((i) => c[i] >= seuil), sur = c.indexOf(Math.max(...c));
     choisirAdversaire(p, r === 'hasard' ? entier(p.h, 3) : r === 'prudent' ? sur : bon ?? sur);
   } else if (p.phase === 'camp') {
     const c = p.camp!;
     if (r !== 'hasard' && c.relances > 0) {
-      // L'expert vise un seul groupe, un point faible si possible ; les autres gardent tout ce qui est pareil.
+      // L'expert vise un seul groupe ; les autres gardent tout ce qui est pareil.
       if (r === 'expert') {
-        const f2 = failles(p.offres[p.choisi]), n = (f: number): number => c.des.filter((x) => x === f).length * 3 + p.coachs[f] * 0.6 + (f2.includes(f) ? 4 : 0);
+        const n = (f: number): number => c.des.filter((x) => x === f).length * 3 + p.coachs[f];
         const but = [...c.des].sort((a, b) => n(b) - n(a))[0];
         c.garde = c.des.map((f) => f === but);
       }

@@ -1,7 +1,6 @@
-import { suivre, type Cote, type Declic, type Fait, type Position } from '../core/combat.ts';
-import { niveauDe, orgDe, type Identite, type Partie } from '../core/partie.ts';
-import { modele, RARETES, type Cle } from '../core/cartes.ts';
-import { $, $$, anime, app, badge, Bande, bilan, claquer, confettis, esc, largeur, taille, vibrer } from './commun.ts';
+import { suivre, type Cote, type Fait, type Position } from '../core/combat.ts';
+import { niveauDe, orgDe, rounds, type Identite, type Partie } from '../core/partie.ts';
+import { $, $$, anime, app, badge, bilan, claquer, confettis, esc, largeur, taille, vibrer } from './commun.ts';
 import { Arene } from './arene.ts';
 import { ENJEUX } from './ecranHub.ts';
 import { ico } from './icones.ts';
@@ -12,9 +11,6 @@ import { chaqueImage, filCourant } from './temps.ts';
 const ORDINAL = (n: number): string => (n === 1 ? '1er' : `${n}e`);
 const horloge = (sec: number): string => { const r = Math.max(0, 300 - sec); return `${Math.floor(r / 60)}:${String(Math.floor(r % 60)).padStart(2, '0')}`; };
 
-/** Les cartes dont l'effet change un combat d'un coup : elles ont droit à leur nom en grand. */
-const GRANDES = new Set<Cle>(['foudre', 'faucheur', 'eclair', 'garde', 'miracle', 'vies', 'contre', 'boa', 'bulldozer', 'lourde', 'genou', 'slam', 'etau', 'titre', 'limite', 'serie', 'ceintures', 'parFrappe', 'parSol', 'parPhysique']);
-
 /** `grand` : le mot en travers de l'écran. Il prend la couleur de celui à qui il profite : jaune pour toi, rouge pour lui. */
 interface Scene { texte: string; duree: number; grand?: { mot: string; sous: string; pour?: Cote } }
 
@@ -22,28 +18,27 @@ interface Scene { texte: string; duree: number; grand?: { mot: string; sous: str
 function raconter(f: Fait, noms: [string, string], total: number): Scene {
   const a = 'q' in f ? noms[f.q] : '', b = 'q' in f ? noms[f.q ? 0 : 1] : '';
   switch (f.t) {
-    case 'round': return { texte: f.n === 1 ? 'C’est parti !' : 'Ça repart !', duree: 620, grand: { mot: `Round ${f.n}`, sous: f.n === total ? 'Dernier round' : `sur ${total}` } };
+    case 'round': return { texte: f.n === 1 ? 'C’est parti !' : 'Ça repart !', duree: 900, grand: { mot: `Round ${f.n}`, sous: f.n === total ? 'Dernier round' : `sur ${total}` } };
     case 'coup': return f.touches
-      ? { texte: f.fort ? `${a} touche fort : ${f.nom.toLowerCase()}` : f.touches > 1 ? `${a} enchaîne : ${f.nom.toLowerCase()}` : `${a} place : ${f.nom.toLowerCase()}`, duree: f.fort ? 340 : 70 }
-      : { texte: f.pos === 'debout' ? `${b} esquive tout` : `${b} se protège`, duree: 50 };
-    case 'fauche': return { texte: `${b} tombe, ses jambes ne tiennent plus`, duree: 850, grand: { mot: 'Fauché', sous: `${a} est au-dessus`, pour: f.q } };
+      ? { texte: f.fort ? `${a} touche fort : ${f.nom.toLowerCase()}` : f.touches > 1 ? `${a} enchaîne : ${f.nom.toLowerCase()}` : `${a} place : ${f.nom.toLowerCase()}`, duree: f.fort ? 360 : 190 }
+      : { texte: f.pos === 'debout' ? `${b} esquive tout` : `${b} se protège`, duree: 190 };
     case 'knockdown': return { texte: `${b} va au sol !`, duree: 1200, grand: { mot: 'Knockdown', sous: f.nom, pour: f.q } };
-    case 'ralenti': return { texte: `${a} ralentit, ses jambes lâchent`, duree: 480 };
-    case 'cage': return f.ok ? { texte: `${a} bloque ${b} contre la cage`, duree: 330 } : { texte: `${b} tourne et s’échappe`, duree: 200 };
-    case 'sortie': return { texte: `${a} se décolle de la cage`, duree: 240 };
-    case 'amenee': return f.ok ? { texte: `${a} amène ${b} au sol`, duree: 620, grand: { mot: 'Au sol', sous: `${a} est au-dessus`, pour: f.q } } : { texte: `${b} défend l’amenée`, duree: 240 };
-    case 'renverse': return { texte: `${a} renverse et passe au-dessus`, duree: 560, grand: { mot: 'Renversé', sous: `${a} est au-dessus`, pour: f.q } };
-    case 'releve': return { texte: `${a} se relève`, duree: 260 };
-    case 'soumission': return { texte: f.ok ? `${a} serre, ${b} est pris` : `${b} cherche la sortie`, duree: f.ok ? 1350 : 950, grand: { mot: f.nom, sous: `${a} cherche l’abandon`, pour: f.q } };
+    case 'ralenti': return { texte: `${a} ralentit, ses jambes lâchent`, duree: 750 };
+    case 'cage': return f.ok ? { texte: `${a} bloque ${b} contre la cage`, duree: 650 } : { texte: `${b} tourne et s’échappe`, duree: 400 };
+    case 'sortie': return { texte: `${a} se décolle de la cage`, duree: 500 };
+    case 'amenee': return f.ok ? { texte: `${a} amène ${b} au sol`, duree: 950, grand: { mot: 'Au sol', sous: `${a} est au-dessus`, pour: f.q } } : { texte: `${b} défend l’amenée`, duree: 480 };
+    case 'renverse': return { texte: `${a} renverse et passe au-dessus`, duree: 850, grand: { mot: 'Renversé', sous: `${a} est au-dessus`, pour: f.q } };
+    case 'releve': return { texte: `${a} se relève`, duree: 550 };
+    case 'soumission': return { texte: f.ok ? `${a} serre, ${b} est pris` : `${b} cherche la sortie`, duree: f.ok ? 1450 : 1500, grand: { mot: f.nom, sous: `${a} cherche l’abandon`, pour: f.q } };
     case 'miracle': return { texte: `${a} tient encore debout`, duree: 1200, grand: { mot: 'Miraculé', sous: `${a} survit`, pour: f.q } };
     case 'cloche': {
       const [x, y] = f.points, q: Cote = x > y ? 0 : 1;
-      return { texte: `Fin du ${ORDINAL(f.n)} round`, duree: 820, grand: { mot: `${x}-${y}`, sous: `${ORDINAL(f.n)} round pour ${noms[q]}`, pour: q } };
+      return { texte: `Fin du ${ORDINAL(f.n)} round`, duree: 1250, grand: { mot: `${x}-${y}`, sous: `${ORDINAL(f.n)} round pour ${noms[q]}`, pour: q } };
     }
     case 'fin': {
       const decision = f.methode.startsWith('D'), tape = f.methode === 'Soumission';
       return {
-        texte: decision ? `${a} gagne aux points` : tape ? `${b} abandonne` : `${a} met fin au combat`, duree: decision ? 2600 : 2000,
+        texte: decision ? `${a} gagne aux points` : tape ? `${b} abandonne` : `${a} met fin au combat`, duree: decision ? 3200 : 2000,
         grand: { mot: decision ? a : tape ? (f.q ? 'Tu tapes' : 'Il tape') : f.methode, sous: decision ? f.methode : f.detail, pour: f.q },
       };
     }
@@ -51,7 +46,7 @@ function raconter(f: Fait, noms: [string, string], total: number): Scene {
 }
 
 export async function ecranCombat(p: Partie): Promise<void> {
-  const b = p.bilan!, a = b.adversaire, org = orgDe(p), fil = filCourant(), nbRounds = b.rounds, deck = new Bande(p.main);
+  const b = p.bilan!, a = b.adversaire, org = orgDe(p), fil = filCourant(), nbRounds = rounds(p, a);
   const noms: [string, string] = [p.identite.nom, a.identite.nom];
   const initiales: [string, string] = noms[0][0] === noms[1][0] ? [noms[0].slice(0, 2), noms[1].slice(0, 2)] : [noms[0][0], noms[1][0]];
   if (initiales[0] === initiales[1]) initiales[1] = `${noms[1][0]}2`;
@@ -63,13 +58,10 @@ export async function ecranCombat(p: Partie): Promise<void> {
   app().innerHTML = `<canvas class="arene" role="img" aria-label="La cage vue du dessus"></canvas><i class="eclair" aria-hidden="true"></i>
     <div class="haut"><div class="tab">${camp(p.identite, avantMoi, b.moi, 0)}<div class="tab-h"><b>5:00</b><span>R1</span></div>${camp(a.identite, `${a.v}-${a.d}`, niveauDe(a), 1)}</div></div>
     <div class="repere" aria-live="polite"></div>
-    <div class="clacs"></div><div class="bas"><div class="recit" role="status"></div>
+    <div class="bas"><div class="recit" role="status"></div>
       <div class="pied"><div class="notes">${Array.from({ length: nbRounds }, (_, i) => `<span><small>R${i + 1}</small><b></b></span>`).join('')}</div><button data-c="vite" aria-pressed="${reglages.vite}" aria-label="Vitesse double">×2</button><button data-c="passer" aria-label="Passer le combat">${ico('fleche', 17)}${ico('fleche', 17)}</button></div></div>`;
 
-  const zone = app();
-  if (p.main.length) $('.bas', zone).prepend(deck.el);
-  const arene = new Arene($<HTMLCanvasElement>('.arene', zone), { initiales, noms: [noms[0].toUpperCase(), noms[1].toUpperCase()], couleur: org.couleur, enseigne: org.soiree, numero: String(p.carriere.length) });
-  const clacs = $('.clacs', zone);
+  const zone = app(), arene = new Arene($<HTMLCanvasElement>('.arene', zone), { initiales, noms: [noms[0].toUpperCase(), noms[1].toUpperCase()], couleur: org.couleur, enseigne: org.soiree, numero: String(p.carriere.length) });
   const cadrer = (): void => arene.mesurer($('.haut', zone).getBoundingClientRect().bottom, zone.getBoundingClientRect().bottom - $('.bas', zone).getBoundingClientRect().top);
   cadrer();
   // Les polices arrivent avec la page ; le cadre se recale si l'écran tourne.
@@ -113,24 +105,8 @@ export async function ecranCombat(p: Partie): Promise<void> {
       }
       if (!passe) jouerSon(touche ? (f.fort && dernier ? `fort${i % 2 as 0 | 1}` : `coup${(f.sec + i) % 3 as 0 | 1 | 2}`) : 'esquive', 0, touche ? 1 : 0.5);
       if (f.fort && dernier) { claquer(vies[c], 1.12); vibrer(30); }
-      await fil.attendre(l > 1 ? (f.fort ? 115 : 85) : f.fort ? 190 : 120);
+      await fil.attendre(l > 1 ? 125 : 210);
     }
-  }
-  /** Une carte joue : elle se soulève dans ta main. Les grandes s'écrivent en plus en travers de la cage, et le combat leur laisse leur instant. */
-  async function cartes(l: readonly Declic[], f: Fait): Promise<void> {
-    if (!l.length || passe) return;
-    deck.jouer(l);
-    const x = l.find((d) => GRANDES.has(d.cle)), c = x && p.main.find((k) => modele(k.id).cle === x.cle);
-    if (!x || !c || f.t === 'fin') { vibrer(10); return; }
-    const m = modele(c.id), e = document.createElement('div');
-    e.className = 'clac';
-    e.style.setProperty('--k', RARETES[m.rar].couleur);
-    e.innerHTML = `<b>${m.nom}</b><em>${x.mot}</em>`;
-    clacs.replaceChildren(e);
-    anime(e, [{ transform: 'scale(1.9)', opacity: 0 }, { transform: 'scale(.95)', opacity: 1, offset: 0.7 }, { transform: 'none', opacity: 1 }], 190, 'ease-in');
-    vibrer(35);
-    void fil.attendre(1000).then(() => { if (e.isConnected) e.remove(); });
-    await fil.attendre(240);
   }
   /** Les deux noms se percutent, puis l'écran s'ouvre sur la cage. Un toucher passe. */
   async function presenter(): Promise<void> {
@@ -148,7 +124,7 @@ export async function ecranCombat(p: Partie): Promise<void> {
     await fil.attendre(500);
     vibrer(50);
     for (const n of $$('strong, .niv', e)) claquer(n, 1.25);
-    await fil.attendre(enjeu ? 950 : 600);
+    await fil.attendre(enjeu ? 1150 : 850);
     const partir = (el: Element, fin: string, ms: number): Promise<unknown> => el.animate([{ transform: 'none' }, { transform: fin }], { duration: ms / fil.vitesse, easing: 'cubic-bezier(.6,0,.9,.5)', fill: 'forwards' }).finished;
     await Promise.all([partir(bande, 'scaleY(0)', 140), partir(moi, 'translateY(-101%)', 300), partir(lui, 'translateY(101%)', 300)]);
     e.remove();
@@ -167,7 +143,6 @@ export async function ecranCombat(p: Partie): Promise<void> {
     arene.jouer(f, pos, dessus);
     if (f.t === 'coup') await enchainer(f);
     f.vie.forEach((x, i) => montrerVie(i as Cote, x));
-    await cartes(f.declics ?? [], f);
     f.souffle.forEach((x, i) => souffles[i].style.setProperty('--v', String(x)));
     avant = f.vie;
     if (f.t === 'cloche') {
@@ -200,7 +175,7 @@ export async function ecranCombat(p: Partie): Promise<void> {
       repere.innerHTML = `<div class="rep ${f.q ? 'j' : 'r'}"><b style="${taille(mot, 54, largeur() - 34)}">${mot}</b></div>`;
       claquer(repere.firstElementChild, 1.3);
       if (!passe) jouerSon('echappe');
-      await fil.attendre(300);
+      await fil.attendre(450);
     }
   }
   salle(false);
