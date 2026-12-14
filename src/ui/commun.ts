@@ -1,9 +1,8 @@
 import { COULEURS, NON_CLASSE, type Stats } from '../core/donnees.ts';
-import { affiche, teinte } from './affiches.ts';
-import { modele, NIV_MAX, RARETES, texteCarte, type Carte } from '../core/cartes.ts';
-import { defaites, victoires, type Issue, type Partie } from '../core/partie.ts';
+import { affiche } from './affiches.ts';
+import { modele, RARETES, texteCarte, type Carte, type Rarete } from '../core/cartes.ts';
+import { palmares, type Issue, type Partie } from '../core/partie.ts';
 import { embleme, ico } from './icones.ts';
-
 import { chaqueImage, filCourant } from './temps.ts';
 import { reglages } from './reglages.ts';
 
@@ -23,8 +22,8 @@ export const taille = (nom: string, base: number, place: number): string => `fon
 // ---- Les pièces ----
 /** Le titre laisse toujours sa place à l'argent. */
 export const tailleTitre = (titre: string, somme: number | null): string => taille(titre, 30, (largeur() - (somme === null ? 104 : 168 + argent(somme).length * 10)) * 1.2);
-/** L'en-tête : l'emblème ouvre le menu, l'argent est toujours à droite. */
-export const entete = (titre: string, somme: number | null): string => `<header class="entete"><button class="logo" data-a="menu" aria-label="Menu">${embleme(42)}</button><h1 style="${tailleTitre(titre, somme)}">${titre}</h1>${somme === null ? '' : `<span class="bourse" aria-label="Argent">${ico('piece', 26)}<b data-argent>${argent(somme)}</b></span>`}</header>`;
+/** L'en-tête : l'emblème ouvre le menu, l'argent est toujours à droite. `salle` : le toucher mène à la salle. */
+export const entete = (titre: string, somme: number | null, salle = false): string => `<header class="entete"><button class="logo" data-a="menu" aria-label="Menu">${embleme(42)}</button><h1 style="${tailleTitre(titre, somme)}">${titre}</h1>${somme === null ? '' : `<${salle ? 'button data-a="onglet" data-o="salle" aria-label="Ton argent, ouvrir la salle"' : 'span aria-label="Argent"'} class="bourse">${ico('piece', 26)}<b data-argent>${argent(somme)}</b></${salle ? 'button' : 'span'}>`}</header>`;
 /** Le panneau de Cage Legacy. */
 export const bloc = (contenu: string, o: { titre?: string; ment?: string; cls?: string } = {}): string =>
   `<section class="bloc  ${o.cls ?? ''}"><div class="bloc-i">${o.titre ? `<div class="bloc-t"><h2>${o.titre}</h2>${o.ment ? `<span>${o.ment}</span>` : ''}</div>` : ''}${contenu}</div></section>`;
@@ -32,17 +31,18 @@ export const bloc = (contenu: string, o: { titre?: string; ment?: string; cls?: 
 export const bouton = (texte: string, attr: string, cls = ''): string => `<button class="btn  ${cls}" ${attr}><span>${texte}</span></button>`;
 export const marques = (l: readonly Issue[]): string => `<span class="marques" role="img" aria-label="Derniers combats, du plus récent au plus ancien : ${l.map((x) => (x === 'V' ? 'victoire' : 'défaite')).join(', ') || 'aucun'}">${l.map((x) => `<i class="octr ${x === 'V' ? 'v' : 'd'}">${x}</i>`).join('')}</span>`;
 /** Le niveau : jaune pour toi, rouge pour lui. Les deux couleurs ne changent jamais de camp. */
-export const badge = (n: number, qui: 'moi' | 'lui', t = 52): string => `<span class="niv octr ${qui}" style="--t:${t}px"><b>${n}</b><small>NIV</small></span>`;
+export const badge = (n: number, qui: 'moi' | 'lui', t = 52): string => `<span class="niv octr ${qui}" style="--t:${t}px"><b>${n}</b>${t < 42 ? '' : '<small>NIV</small>'}</span>`;
 export const texteRang = (rang: number): string => (rang === 0 ? 'Champion' : rang >= NON_CLASSE ? 'Non classé' : `N°${NBSP}${rang}`);
-export const bilan = (p: Partie): string => `${victoires(p)}-${defaites(p)}`;
+export const bilan = (p: Partie): string => palmares(p).join('-');
 export const extremes = (s: Stats): [number, number] => [s.indexOf(Math.max(...s)), s.indexOf(Math.min(...s))];
-export const pips = (n: number, max: number): string => `<span class="pips" role="img" aria-label="Niveau ${n} sur ${max}">${Array.from({ length: max }, (_, i) => `<i class="octr${i < n ? ' on' : ''}"></i>`).join('')}</span>`;
+/** Une rareté, écrite sur sa couleur. */
+export const rarete = (r: Rarete, suite = ''): string => `<span class="rar" style="--k:${RARETES[r].couleur}">${ico('cartes', 15, RARETES[r].couleur)}${RARETES[r].nom}${suite}</span>`;
 
-/** Une carte à jouer : une affiche, son nom en grand, son effet en une phrase. La rareté est écrite, et se voit à la façon dont la couleur remplit l'affiche. */
+/** Une carte à jouer : le tour, l'affiche et le bandeau du bas ont la couleur de sa rareté. Le niveau est écrit. */
 export function carte(c: Carte, o: { attr?: string; cls?: string; tag?: string } = {}): string {
   const m = modele(c.id), balise = o.attr ? 'button' : 'div';
-  return `<${balise} class="carte r${m.rar} ${o.cls ?? ''}" style="--k:${teinte(c.id, m.rar)}" ${o.attr ?? ''}><span class="carte-i">${affiche(c.id, m.rar)}
-    <b>${m.nom}</b><span class="carte-t">${texteCarte(c)}</span><span class="carte-b"><em>${RARETES[m.rar].nom}</em>${pips(c.niv, NIV_MAX)}</span>${o.tag ? `<span class="carte-tag">${o.tag}</span>` : ''}</span></${balise}>`;
+  return `<${balise} class="carte r${m.rar} ${o.cls ?? ''}" style="--k:${RARETES[m.rar].couleur}" ${o.attr ?? ''}><span class="carte-i">${affiche(c.id, m.rar)}
+    <b>${m.nom}</b><span class="carte-t">${texteCarte(c)}</span><span class="carte-b">${RARETES[m.rar].nom}</span>${o.tag ? `<span class="carte-tag">${o.tag}</span>` : `<span class="carte-n">Niv ${c.niv}/${m.max}</span>`}</span></${balise}>`;
 }
 
 // ---- Le mouvement ----
@@ -63,18 +63,28 @@ export function centrerFond(el: Element | null): void {
   const r = el.getBoundingClientRect();
   s.setProperty('--cy', `${Math.round(r.top + r.height / 2)}px`);
 }
-/** Le passage d'un écran à l'autre : trois blocs traversent, l'écran change derrière la noire. */
+/** Le passage d'un écran à l'autre : trois blocs traversent, l'écran change derrière le noir. Une seule traversée à la fois. */
+let traverse = false;
 export function iris(milieu: () => void): void {
   if (!reglages.effets) { milieu(); return; }
+  if (traverse) return;
+  traverse = true;
   const v = document.createElement('div');
   v.className = 'lames';
   v.setAttribute('aria-hidden', 'true');
   v.innerHTML = ['var(--org)', '#E9E6E1', '#0D0B0B'].map((c) => `<i style="background:${c}"></i>`).join('');
   document.body.append(v);
-  const x = (n: number): string => `translateX(${n}%)`;
-  $$('i', v).forEach((e, i) => e.animate([{ transform: x(-101), easing: 'cubic-bezier(.5,0,.2,1)' }, { transform: x(0), offset: 0.5 }, { transform: x(0), offset: 0.56, easing: 'cubic-bezier(.6,0,.3,1)' }, { transform: x(101) }], { duration: 560, delay: i * 50, fill: 'both' }));
-  setTimeout(milieu, 395);
-  setTimeout(() => v.remove(), 720);
+  const x = (n: number): string => `translateX(${n}%)`, l = $$('i', v), entree = 430, ecart = 75;
+  const pousser = (de: number, a: number, easing: string): Promise<unknown> => Promise.all(l.map((e, i) => e.animate([{ transform: x(de) }, { transform: x(a) }], { duration: entree, delay: i * ecart, easing, fill: 'both' }).finished));
+  // L'écran neuf se construit pendant que tout est couvert ; la sortie n'attend que sa première image.
+  void pousser(-101, 0, 'cubic-bezier(.45,0,.15,1)').then(() => {
+    try { milieu(); } finally {
+      requestAnimationFrame(() => requestAnimationFrame(() => {
+        traverse = false;
+        void pousser(0, 101, 'cubic-bezier(.6,0,.3,1)').then(() => v.remove());
+      }));
+    }
+  });
 }
 /** Ces deux-là s'ajoutent à la place de l'élément : une étiquette déjà décalée le reste. */
 export const claquer = (el: Element | null, de = 1.9): void =>
@@ -85,25 +95,25 @@ export function compter(el: HTMLElement, de: number, a: number, ms: number, form
   el.textContent = format(reglages.effets ? de : a);
   return filCourant().animer(reglages.effets ? ms : 0, (t) => { el.textContent = format(de + (a - de) * (1 - (1 - t) ** 3)); });
 }
-const centre = (el: Element): [number, number] => { const r = el.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; };
-/** Un jeton part d'un élément et vient taper dans un autre. Rend la main à l'arrivée. */
-export async function voler(de: Element, vers: Element, texte: string, couleur: string, retard = 0): Promise<void> {
+/** Où est un élément dans l'écran du jeu. À lire avant de toucher à la page : lire après avoir écrit refait toute la mise en page. */
+export const centre = (el: Element): [number, number] => { const r = el.getBoundingClientRect(), o = app().getBoundingClientRect(); return [r.left + r.width / 2 - o.left, r.top + r.height / 2 - o.top]; };
+/** Un jeton part d'un point et vient taper dans un autre. Rend la main à l'arrivée. */
+export async function voler(de: readonly [number, number], vers: readonly [number, number], texte: string, couleur: string, retard = 0): Promise<void> {
   if (!reglages.effets) return;
-  const [x0, y0] = centre(de), [x1, y1] = centre(vers), j = document.createElement('div'), fil = filCourant();
+  const [x0, y0] = de, [x1, y1] = vers, j = document.createElement('div'), fil = filCourant();
   j.className = 'jeton octr';
   j.style.background = couleur;
   j.textContent = texte;
   j.style.opacity = '0';
   app().append(j);
-  const o = app().getBoundingClientRect();
   await fil.animer(130 + retard, (t) => {
     const k = Math.max(0, (t * (130 + retard) - retard) / 130);
     j.style.opacity = String(Math.min(1, k * 2));
-    j.style.transform = `translate(${x0 - o.left}px,${y0 - o.top - 26 * k}px) translate(-50%,-50%) scale(${0.5 + 0.7 * k})`;
+    j.style.transform = `translate(${x0}px,${y0 - 26 * k}px) translate(-50%,-50%) scale(${0.5 + 0.7 * k})`;
   });
   await fil.animer(300, (t) => {
     const u = t * t * (3 - 2 * t), x = x0 + (x1 - x0) * u, y = y0 - 26 + (y1 - y0 + 26) * u - Math.sin(u * Math.PI) * 34;
-    j.style.transform = `translate(${x - o.left}px,${y - o.top}px) translate(-50%,-50%) scale(${1.2 - 0.35 * u})`;
+    j.style.transform = `translate(${x}px,${y}px) translate(-50%,-50%) scale(${1.2 - 0.35 * u})`;
   });
   j.remove();
 }
@@ -141,13 +151,13 @@ export function ecouter(zone: HTMLElement, f: (action: string, el: HTMLElement) 
     if (el && zone.contains(el) && !(el as HTMLButtonElement).disabled) f(el.dataset.a!, el);
   });
 }
-/** Fenêtre posée sur l'écran ; un toucher à côté ou Échap la ferme. */
-export function fenetre(html: string, aLaFermeture?: () => void): { el: HTMLElement; fermer: () => void } {
+/** Fenêtre posée sur l'écran ; un toucher à côté ou Échap la ferme, sauf si elle attend une réponse. */
+export function fenetre(html: string, o: { cls?: string; bloquee?: boolean; aLaFermeture?: () => void } = {}): { el: HTMLElement; fermer: () => void } {
   const el = document.createElement('div');
   el.className = 'voile';
-  el.innerHTML = `<div class="fen" role="dialog" aria-modal="true">${bloc(html)}</div>`;
+  el.innerHTML = `<div class="fen ${o.cls ?? ''}" role="dialog" aria-modal="true">${bloc(html)}</div>`;
   const avant = document.activeElement as HTMLElement | null;
-  const touche = (e: KeyboardEvent): void => { if (e.key === 'Escape') fermer(); };
+  const touche = (e: KeyboardEvent): void => { if (e.key === 'Escape' && !o.bloquee) fermer(); };
   let ouverte = true;
   const fermer = (): void => {
     if (!ouverte) return;
@@ -155,13 +165,13 @@ export function fenetre(html: string, aLaFermeture?: () => void): { el: HTMLElem
     el.remove();
     removeEventListener('keydown', touche);
     if (avant?.isConnected) avant.focus({ preventScroll: true });
-    aLaFermeture?.();
+    o.aLaFermeture?.();
   };
   addEventListener('keydown', touche);
-  el.addEventListener('click', (e) => { if (e.target === el) fermer(); });
+  el.addEventListener('click', (e) => { if (e.target === el && !o.bloquee) fermer(); });
   app().append(el);
   el.querySelector<HTMLElement>('button')?.focus({ preventScroll: true });
-  anime(el.firstElementChild, [{ transform: 'translateY(40px)', opacity: 0 }, { transform: 'none', opacity: 1 }], 260, 'cubic-bezier(.16,1,.3,1)');
+  anime(el.firstElementChild, [{ transform: 'translateY(40px)', opacity: 0 }, { transform: 'none', opacity: 1 }], 320, 'cubic-bezier(.16,1,.3,1)');
   return { el, fermer };
 }
 export const vibrer = (m: number | number[]): void => { if (reglages.effets) try { navigator.vibrate?.(m); } catch { /* vibration refusée */ } };

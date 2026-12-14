@@ -1,33 +1,39 @@
-import { garderPareils, points } from '../core/camp.ts';
-import { COULEURS, niveau, STATS, type Stats } from '../core/donnees.ts';
-import { adversaire, chancesContre, declin, gainsCamp, monterDansLaCage, prixSeance, relancer, statsApresCamp, type Partie } from '../core/partie.ts';
-import { $, $$, anime, app, argent, arrivee, badge, bouton, centrerFond, claquer, compter, confettis, ecouter, entete, esc, largeur, pourcent, rebond, taille, vibrer, voler } from './commun.ts';
+import { points } from '../core/camp.ts';
+import { COULEURS, STATS, type Stats } from '../core/donnees.ts';
+import { adversaire, declin, gainsCamp, monNiveau, monterDansLaCage, niveauDe, prixSeance, relancer, statsApresCamp, statsVues, type Partie } from '../core/partie.ts';
+import { $, $$, anime, app, argent, arrivee, badge, bilan, bouton, centre, centrerFond, claquer, compter, confettis, ecouter, entete, esc, largeur, pourcent, rebond, taille, vibrer, voler } from './commun.ts';
+import { calculerCote, coteConnue } from './cotes.ts';
 import { cote } from './ecranHub.ts';
 import { ico, icoStat } from './icones.ts';
+import { reglages } from './reglages.ts';
 import { Roue } from './roue.ts';
 import { jouerSon, type Son } from './sons.ts';
 import { filCourant } from './temps.ts';
-import { reglages } from './reglages.ts';
 
-const COMBIEN = ['', '', 'Deux', 'Trois', 'Quatre', 'Cinq', 'Six', 'Sept'] as const;
+const COMBIEN = ['', '', 'Deux', 'Trois', 'Quatre', 'Cinq', 'Six', 'Sept', 'Huit'] as const;
 const face = (f: number): string => `<span class="de-f octr" style="--k:${COULEURS[f]}">${icoStat(f, 34)}<b>${STATS[f].nom}</b></span>`;
+/** La bande qui défile pendant qu'un dé roule : dessinée une fois, seulement déplacée ensuite. */
+const BANDE = `<span class="de-r octr" aria-hidden="true"><span>${[0, 3, 6, 1, 4, 7, 2, 5, 0].map((f) => `<i style="background:${COULEURS[f]}">${icoStat(f, 30)}</i>`).join('')}</span></span>`;
 
 export function ecranCamp(p: Partie, sauver: () => void, suite: () => void): void {
-  const c = p.camp!, a = adversaire(p), fil = filCourant(), avant: Stats = [...p.stats], perte = declin(p);
-  const zone = app(), place = largeur() / 2 - 80, depart = chancesContre(p, a);
-  let occupe = false, vu = depart, tour = 0;
+  const c = p.camp!, a = adversaire(p), fil = filCourant(), avant: Stats = [...p.stats], perte = declin(p), n = c.des.length;
+  const zone = app(), place = largeur() / 2 - 74, depart = coteConnue(p, a);
+  let occupe = false, vu = depart ?? 0.5, tour = 0;
+  const cote2 = (nom: string, sous: string, niv: number, qui: 'moi' | 'lui'): string => `<span class="duel-c ${qui === 'lui' ? 'd' : ''}">${badge(niv, qui, 42)}<span><strong style="${taille(nom, 25, place)}">${esc(nom)}</strong><small>${sous}</small></span></span>`;
   zone.className = 'camp';
   zone.innerHTML = `${entete('Camp', p.argent)}
-    <div class="duel arrive"><span class="duel-c">${badge(niveau(avant), 'moi', 46)}<strong style="${taille(p.identite.nom, 28, place)}">${esc(p.identite.nom)}</strong></span><span class="duel-c d"><strong style="${taille(a.identite.nom, 28, place)}">${esc(a.identite.nom)}</strong>${badge(niveau(a.stats), 'lui', 46)}</span>
-      <div class="chances"><i></i><span><b data-ch>${pourcent(vu)}</b><small></small></span></div></div>
+    <div class="duel arrive">${cote2(p.identite.nom, bilan(p), monNiveau(p), 'moi')}${cote2(a.identite.nom, `${a.v}-${a.d}`, niveauDe(a), 'lui')}
+      <div class="chances"><i></i><span><b data-ch>…</b><small></small></span></div></div>
     <div class="trou arrive"></div><div class="annonce" aria-live="polite"></div>
-    <div class="table  arrive"><div class="table-i"><div class="des n${c.des.length}">${c.des.map((f, i) => `<button class="de" data-a="de" data-i="${i}">${face(f)}</button>`).join('')}</div>
-      <div class="bareme" role="img" aria-label="Un dé rapporte 1 point, deux pareils 3, trois 6, quatre 10, cinq 15">${Array.from({ length: Math.max(5, c.des.length) }, (_, i) => `<span data-n="${i + 1}"><small>${i ? `${i + 1} pareils` : '1 dé'}</small><b>+${points(i + 1)}</b></span>`).join('')}</div></div></div>
+    <div class="table arrive"><div class="table-i"><div class="des n${n}">${c.des.map((f, i) => `<button class="de" data-a="de" data-i="${i}">${BANDE}${face(f)}<i class="de-g octr" aria-hidden="true"></i></button>`).join('')}</div>
+      <div class="bareme" role="img" aria-label="Un dé rapporte 1 point, deux pareils 3, trois 6, quatre 10, cinq 15">${Array.from({ length: Math.max(5, n) }, (_, i) => `<span data-n="${i + 1}"><small>×${i + 1}</small><b>+${points(i + 1)}</b></span>`).join('')}</div></div></div>
     <div class="action deux"></div>`;
-  const roue = new Roue(avant, a.stats);
+  const roue = new Roue(statsVues(p, avant), a.stats, monNiveau(p));
+  /** Tes statistiques du moment : la roue et ton niveau bougent ensemble. */
+  const viser = (s: Stats): void => { const n = monNiveau(p, s); roue.viser(statsVues(p, s), n); $('.duel .niv.moi b', zone).textContent = String(n); };
   $('.trou', zone).append(roue.el);
   centrerFond(roue.el);
-  if (perte) $('.trou', zone).insertAdjacentHTML('beforeend', `<p class="age-m">L’âge : −${perte} points</p>`);
+  if (perte) $('.trou', zone).insertAdjacentHTML('beforeend', `<p class="age-m">L’âge : −${perte}</p>`);
 
   const gardes = (): number => c.garde.filter(Boolean).length;
   const direDe = (el: HTMLElement, i: number): void => {
@@ -36,9 +42,9 @@ export function ecranCamp(p: Partie, sauver: () => void, suite: () => void): voi
     el.setAttribute('aria-label', `${STATS[c.des[i]].nom}, ${c.garde[i] ? 'gardé' : 'à relancer'}`);
   };
   function boutons(): void {
-    const reste = c.des.length - gardes(), prix = prixSeance(p), gratuit = c.relances > 0;
-    const detail = !reste ? 'Tout est gardé' : `${reste} dé${reste > 1 ? 's' : ''}, encore ${c.relances}`;
-    $('.action', zone).innerHTML = bouton(`<span>Relancer<small>${gratuit || !reste ? detail : `Pour ${argent(prix)}`}</small></span>`, `data-a="relancer" ${!reste || (!gratuit && p.argent < prix) ? 'disabled' : ''}`, gratuit && reste ? 'jaune' : '')
+    const reste = n - gardes(), prix = prixSeance(p), gratuit = c.relances > 0;
+    const detail = !reste ? 'Touche un dé à relancer' : gratuit ? `${c.relances} relance${c.relances > 1 ? 's' : ''}` : argent(prix);
+    $('.action', zone).innerHTML = bouton(`<span>${reste ? `Relancer ${reste} dé${reste > 1 ? 's' : ''}` : 'Relancer'}<small>${detail}</small></span>`, `data-a="relancer" ${!reste || (!gratuit && p.argent < prix) ? 'disabled' : ''}`, gratuit && reste ? 'jaune' : '')
       + bouton(`Combattre ${ico('fleche', 18)}`, 'data-a="cage"', gratuit && reste ? '' : 'jaune');
     $('[data-argent]', zone).textContent = argent(p.argent);
   }
@@ -46,7 +52,7 @@ export function ecranCamp(p: Partie, sauver: () => void, suite: () => void): voi
     const [mot, ton] = cote(x), de = vu;
     vu = x;
     void compter($('[data-ch]', zone), de * 100, x * 100, anim ? 480 : 0, (v) => pourcent(v / 100));
-    $('.chances', zone).className = `chances  ${ton}`;
+    $('.chances', zone).className = `chances ${ton}`;
     $('.chances small', zone).textContent = mot;
     $('.chances', zone).style.setProperty('--x', `${x * 100}%`);
     if (anim && Math.abs(x - de) > 0.015) rebond($('.chances span', zone), x > de ? 1.3 : 0.85);
@@ -56,81 +62,86 @@ export function ecranCamp(p: Partie, sauver: () => void, suite: () => void): voi
     $$('.de', zone).forEach(direDe);
     $$('.bareme span', zone).forEach((s) => s.classList.toggle('on', Number(s.dataset.n) === gros));
   };
-  /** Les points sautent des dés vers la roue, groupe par groupe, le plus gros d'abord. */
-  async function compterPoints(anim: boolean): Promise<void> {
-    const moment = ++tour, g = gainsCamp(p), apres = statsApresCamp(p), x = chancesContre(p, a, apres), de = [...avant];
+  /** Où sont les dés et les cases de la roue : lu une seule fois par lancer, quand rien ne bouge encore. */
+  type Places = { des: [number, number][]; roue: [number, number][] };
+  const reperer = (): Places => ({ des: $$('.de', zone).map(centre), roue: STATS.map((_, i) => centre(roue.place(i))) });
+  /** Les points sautent des dés vers la roue, groupe par groupe, le plus gros d'abord. Sans `ou`, tout se pose d'un coup. */
+  async function compterPoints(ou: Places | null): Promise<void> {
+    const moment = ++tour, g = gainsCamp(p), apres = statsApresCamp(p), calcul = calculerCote(p, a, apres), de = [...avant];
     if (perte) apres.forEach((v, i) => { const gain = g.find((y) => y.stat === i)?.points ?? 0; de[i] = Math.max(1, v - gain); });
     marquer();
-    roue.viser(anim ? de : apres);
-    if (!anim) { montrerChance(x, false); return; }
-    const els = $$('.de', zone), gros = g[0];
+    viser(ou ? de : apres);
+    if (!ou) { const x = await calcul; if (moment === tour) montrerChance(x, false); return; }
+    const els = $$('.de', zone), gros = [...g].sort((x, y) => y.n - x.n || y.points - x.points)[0];
     if (gros.n >= 2) jouerSon(`pareils${Math.min(gros.n, 5) as 2 | 3 | 4 | 5}`);
     if (gros.n >= 3) {
-      $('.annonce', zone).innerHTML = `<span style="--k:${COULEURS[gros.stat]}"><b>${COMBIEN[gros.n]} pareils</b><em>+${gros.points}</em></span>`;
+      $('.annonce', zone).innerHTML = `<span style="--k:${COULEURS[gros.stat]}"><b>${COMBIEN[gros.n]} pareils${gros.points > points(gros.n) ? `<small>dont +${gros.points - points(gros.n)} de bonus</small>` : ''}</b><em>+${gros.points}</em></span>`;
       claquer($('.annonce span', zone), 2.2);
-      if (gros.n >= 4) { confettis(gros.n * 24); vibrer([40, 40, 100]); } else vibrer(40);
+      if (gros.n >= 4) { confettis(gros.n * 20); vibrer([40, 40, 100]); } else vibrer(40);
     }
     await Promise.all(g.map(async (y, k) => {
       const sources = els.filter((_, i) => c.des[i] === y.stat);
-      sources.forEach((s) => rebond(s.firstElementChild, 1.12 + y.n * 0.05));
-      await voler(sources[0], roue.place(y.stat), `+${y.points}`, COULEURS[y.stat], k * 110);
+      sources.forEach((s) => rebond($('.de-f', s), 1.12 + y.n * 0.05));
+      await voler(ou.des[c.des.indexOf(y.stat)], ou.roue[y.stat], `+${y.points}`, COULEURS[y.stat], k * 110);
       if (moment !== tour) return;
       jouerSon('jeton');
       de[y.stat] = apres[y.stat];
-      roue.viser(de);
-      claquer(roue.place(y.stat), 1.5);
+      viser(de);
+      claquer(roue.place(y.stat), 1.4);
       if (y.n > 1) vibrer(12);
     }));
     if (moment !== tour) return;
-    roue.viser(apres);
+    viser(apres);
+    const x = await calcul;
+    if (moment !== tour) return;
     montrerChance(x, true);
-    void fil.attendre(500).then(() => { if (moment === tour) $('.annonce', zone).innerHTML = ''; });
+    void fil.attendre(600).then(() => { if (moment === tour) $('.annonce', zone).innerHTML = ''; });
   }
   /** Chaque face a sa note : des dés pareils chantent la même. */
   const note = (i: number): Son => `face${c.des[i]}`;
-  /** Les dés roulent et se posent l'un après l'autre ; un dé pareil à un autre le fait remarquer. */
-  async function rouler(quels: boolean[]): Promise<void> {
+  /** Les dés roulent et se posent l'un après l'autre ; un dé pareil à un autre le fait remarquer. Tout le mouvement est confié au navigateur : aucun dessin pendant le lancer. */
+  async function rouler(quels: boolean[], ou: Places): Promise<void> {
     occupe = true;
     tour++;
     $$('.jeton', zone).forEach((j) => j.remove());
     $('.annonce', zone).innerHTML = '';
-    roue.viser(avant);
+    viser(avant);
     zone.classList.add('roule');
     jouerSon('roule');
-    const els = $$('.de', zone), poses = c.des.filter((_, i) => !quels[i]), aller = c.des.map((_, i) => i).filter((i) => quels[i]);
+    // Les dés sont déjà tirés : les chances se calculent pendant qu'ils roulent, pas à l'instant où ils se posent.
+    void calculerCote(p, a, statsApresCamp(p));
+    const els = $$('.de', zone), poses = c.des.filter((_, i) => !quels[i]), aller = [...c.des.keys()].filter((i) => quels[i]);
+    const poser = (i: number): void => { $('.de-f', els[i]).outerHTML = face(c.des[i]); };
     if (reglages.effets) {
-      const roulent = new Set(aller), fin = 360 + aller.length * 120;
-      let tic = 0;
-      for (const i of aller) els[i].classList.add('vole');
-      await fil.animer(fin, (t) => {
-        const ms = t * fin;
-        aller.forEach((i, k) => {
-          if (!roulent.has(i)) return;
-          const u = Math.min(1, ms / (360 + k * 120));
-          if (u < 1) {
-            els[i].style.transform = `translateY(${-Math.abs(Math.sin(u * Math.PI * 2.5)) * 70 * (1 - u)}px) rotate(${(1 - u) * 720 * (i % 2 ? 1 : -1)}deg) scale(${1 + 0.18 * (1 - u)})`;
-            return;
-          }
-          roulent.delete(i);
-          els[i].classList.remove('vole');
-          els[i].style.transform = '';
-          els[i].innerHTML = face(c.des[i]);
-          const n = poses.filter((f) => f === c.des[i]).length;
-          poses.push(c.des[i]);
-          claquer(els[i].firstElementChild, 1.4);
-          jouerSon(note(i));
-          vibrer(n ? 28 : 8);
-          if (n) els.forEach((e, j) => { if (c.des[j] === c.des[i] && !roulent.has(j) && j !== i) rebond(e.firstElementChild, 1.14 + n * 0.08); });
-        });
-        if (Math.floor(ms / 65) !== tic) { tic = Math.floor(ms / 65); for (const i of roulent) els[i].innerHTML = face((tic * 3 + i * 5) % 8); }
-      });
-    } else aller.forEach((i, k) => { els[i].innerHTML = face(c.des[i]); jouerSon(note(i), k * 0.08); });
-    c.garde = garderPareils(c.des);
+      await Promise.all(aller.map(async (i, k) => {
+        const duree = 430 + k * 110, sens = i % 2 ? 1 : -1;
+        poser(i);
+        els[i].classList.remove('garde');
+        els[i].classList.add('vole');
+        els[i].animate([
+          { transform: `rotate(${sens * 620}deg) scale(1.16)`, easing: 'cubic-bezier(.2,.7,.4,1)' },
+          { transform: `translateY(-64px) rotate(${sens * 330}deg) scale(1.2)`, offset: 0.34, easing: 'cubic-bezier(.6,0,.8,.4)' },
+          { transform: `rotate(${sens * 130}deg) scale(1.08)`, offset: 0.64, easing: 'cubic-bezier(.2,.7,.4,1)' },
+          { transform: `translateY(-18px) rotate(${sens * 50}deg) scale(1.05)`, offset: 0.82, easing: 'cubic-bezier(.6,0,.8,.4)' },
+          { transform: 'none' },
+        ], { duration: duree / fil.vitesse });
+        await fil.attendre(duree);
+        els[i].classList.remove('vole');
+        const n = poses.filter((f) => f === c.des[i]).length;
+        poses.push(c.des[i]);
+        claquer($('.de-f', els[i]), 1.35);
+        jouerSon(note(i));
+        vibrer(n ? 28 : 8);
+        if (n) els.forEach((e, j) => { if (j !== i && c.des[j] === c.des[i] && !e.classList.contains('vole')) rebond($('.de-f', e), 1.14 + n * 0.08); });
+      }));
+    } else aller.forEach((i, k) => { poser(i); jouerSon(note(i), k * 0.08); });
     zone.classList.remove('roule');
     occupe = false;
-    sauver();
     boutons();
-    void compterPoints(reglages.effets);
+    // Les points partent à l'image suivante : deux petits calculs passent inaperçus, un gros fait sauter le mouvement.
+    const moment = tour;
+    await fil.attendre(1);
+    if (moment === tour) void compterPoints(reglages.effets ? ou : null);
   }
 
   ecouter(zone, (act, el) => {
@@ -140,10 +151,11 @@ export function ecranCamp(p: Partie, sauver: () => void, suite: () => void): voi
       c.garde[i] = !c.garde[i];
       sauver();
       direDe(el, i);
+      rebond($('.de-f', el), 1.1);
       boutons();
     } else if (act === 'relancer') {
       const quels = c.garde.map((g) => !g);
-      if (relancer(p)) { sauver(); boutons(); void rouler(quels); }
+      if (relancer(p)) { const ou = reperer(); sauver(); boutons(); void rouler(quels, ou); }
     } else if (act === 'cage') {
       occupe = true;
       monterDansLaCage(p);
@@ -152,9 +164,10 @@ export function ecranCamp(p: Partie, sauver: () => void, suite: () => void): voi
     }
   });
   boutons();
-  montrerChance(depart, false);
+  const places = reperer();
+  if (depart !== undefined) montrerChance(depart, false);
   arrivee(zone);
-  anime($('.table', zone), [{ transform: 'translateY(60%)', opacity: 0 }, { transform: 'none', opacity: 1 }], 320);
+  anime($('.table', zone), [{ transform: 'translateY(60%)', opacity: 0 }, { transform: 'none', opacity: 1 }], 380);
   // Le premier lancer roule ; un camp repris en cours retrouve ses dés posés.
-  if (c.pose) void compterPoints(false); else { c.pose = true; sauver(); void rouler(c.des.map(() => true)); }
+  if (c.pose) void compterPoints(null); else { c.pose = true; sauver(); void rouler(c.des.map(() => true), places); }
 }

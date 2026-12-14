@@ -36,6 +36,9 @@ const AUTRES = {
   flamme: `<path d="M26 2c2 10 14 14 14 27 0 10-7 17-16 17S8 39 8 30c0-7 4-10 6-16 3 3 4 5 4 8 5-5 8-11 8-20z"/>`,
   fleche: `<path d="M16 8l16 16-16 16" fill="none" stroke="currentColor" stroke-width="7" stroke-linecap="square"/>`,
   echange: `<path d="M8 15h30M30 6l9 9-9 9M40 33H10M18 24l-9 9 9 9" fill="none" stroke="currentColor" stroke-width="5.500"/>`,
+  coeur: `<path d="M24 45L3 24V13L12 4h6l6 6 6-6h6l9 9v11z"/>`,
+  souffle: `<path d="M1 26h11l5-12 9 25 7-19 3 6h11" fill="none" stroke="currentColor" stroke-width="7" stroke-linejoin="miter"/>`,
+  mystere: `<path d="M10 14L18 6h14l8 8v10L28 33v4h-9v-9l12-9v-3l-3-2h-6l-4 4v4h-8zM19 40h9v7h-9z"/>`,
   menu: `<path d="M6 12h36M6 24h36M6 36h36" fill="none" stroke="currentColor" stroke-width="6"/>`,
 } as const;
 export type Icone = keyof typeof AUTRES;

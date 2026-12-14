@@ -1,22 +1,21 @@
-/** Les huit statistiques : huit côtés de l'octogone, huit faces du dé. */
+/** Les huit statistiques : huit côtés de l'octogone, huit faces du dé. `role` dit ce que le moteur en fait, rien de plus. */
 export const STATS = [
-  { nom: 'Poings', zone: 'Debout', role: 'Envoie au tapis' },
-  { nom: 'Jambes', zone: 'Debout', role: 'Ralentit l’adversaire' },
-  { nom: 'Clinch', zone: 'Cage', role: 'Genoux et coudes contre la cage' },
-  { nom: 'Lutte', zone: 'Sol', role: 'Amène au sol et s’en relève' },
-  { nom: 'Sol', zone: 'Sol', role: 'Fait abandonner' },
-  { nom: 'Esquive', zone: 'Physique', role: 'Évite les coups' },
-  { nom: 'Menton', zone: 'Physique', role: 'Plus de vie, tombe moins' },
-  { nom: 'Cardio', zone: 'Physique', role: 'Attaque plus, fatigue moins' },
+  { nom: 'Poings', role: 'Touche debout, peut mettre KO' },
+  { nom: 'Jambes', role: 'Coups de pied : il esquive de moins en moins' },
+  { nom: 'Clinch', role: 'Bloque contre la cage et y frappe' },
+  { nom: 'Lutte', role: 'Amène au sol, empêche d’y aller' },
+  { nom: 'Sol', role: 'Frappe et soumet au sol, s’en défend' },
+  { nom: 'Esquive', role: 'Évite les coups debout' },
+  { nom: 'Menton', role: 'Encaisse mieux, résiste au KO' },
+  { nom: 'Cardio', role: 'Garde ses forces jusqu’au dernier round' },
 ] as const;
 /** Une couleur par face : les sept teintes des organisations de Cage Legacy et son jaune, dans l'ordre du cercle. */
 export const COULEURS = ['#E23A2B', '#EE7A22', '#F0B220', '#3DBE6A', '#22A88C', '#3B82E6', '#8B52E8', '#E84B8F'] as const;
 export const POINGS = 0, JAMBES = 1, CLINCH = 2, LUTTE = 3, SOL = 4, ESQUIVE = 5, MENTON = 6, CARDIO = 7;
 export type Stats = number[];
-export const STAT_MAX = 99;
-
-/** Le niveau affiché partout : la moyenne des huit statistiques. Rien d'autre ne s'y cache. */
-export const niveau = (s: Stats): number => Math.round(s.reduce((a, b) => a + b, 0) / s.length);
+/** Le niveau : la moyenne des huit statistiques. Il n'a pas de plafond. */
+export const moyenne = (s: Stats): number => s.reduce((a, b) => a + b, 0) / s.length;
+export const niveau = (s: Stats): number => Math.round(moyenne(s));
 
 /** Les styles de Cage Legacy : deux forces, deux faiblesses. */
 export const STYLES = [
@@ -31,48 +30,41 @@ export const STYLES = [
 ] as const;
 export const style = (id: string): (typeof STYLES)[number] => STYLES.find((s) => s.id === id)!;
 
-export type Regle = 'aucune' | 'relance' | 'bourses' | 'camp' | 'impact' | 'soumission' | 'debout' | 'longs' | 'cage';
-export interface Org { nom: string; couleur: string; soiree: string; regle: Regle; texteRegle: string }
+/** Ce qu'une organisation change pour toi. Toujours un avantage, et jamais réservé à un style : la difficulté vient de son niveau. */
+export type Regle = 'aucune' | 'relance' | 'bourses' | 'camp' | 'finition' | 'salle' | 'choix' | 'longs' | 'epiques';
+export interface Org { nom: string; couleur: string; soiree: string; regle: Regle; texte: string; bas: number; haut: number; bourse: number }
 
-/** L'échelle : l'amateur, puis quatre étages de deux organisations. Une ceinture ouvre l'étage suivant. */
-export const ETAGES: readonly (readonly Org[])[] = [
-  [{ nom: 'Circuit amateur', couleur: '#E23A2B', soiree: 'Gala amateur', regle: 'aucune', texteRegle: '' }],
-  [
-    { nom: 'Split', couleur: '#E23A2B', soiree: 'Split Fight Night', regle: 'relance', texteRegle: 'Une relance de plus au camp' },
-    { nom: 'Garden of Blood', couleur: '#8B52E8', soiree: 'Blood Night', regle: 'bourses', texteRegle: 'Bourses +50\u00a0%' },
-  ],
-  [
-    { nom: 'MMA Korner', couleur: '#3B82E6', soiree: 'MMA Korner', regle: 'camp', texteRegle: 'Chaque groupe de dés rapporte 1 point de plus' },
-    { nom: 'Pure Impact', couleur: '#22A88C', soiree: 'Pure Impact', regle: 'impact', texteRegle: 'Plus de knockdowns, des deux côtés' },
-  ],
-  [
-    { nom: 'Ultimate Rim', couleur: '#EE7A22', soiree: 'Ultimate Rim', regle: 'soumission', texteRegle: 'Plus de soumissions, des deux côtés' },
-    { nom: 'Knuckle Gate', couleur: '#8FA3B5', soiree: 'Knuckle Gate', regle: 'debout', texteRegle: 'Amenées au sol interdites' },
-  ],
-  [
-    { nom: 'Undisputed Cage', couleur: '#E84B8F', soiree: 'Undisputed', regle: 'longs', texteRegle: 'Cinq rounds à chaque combat' },
-    { nom: 'Fighting Pacific', couleur: '#1FB2D6', soiree: 'Fighting Pacific', regle: 'cage', texteRegle: 'Petite cage : on se retrouve plus souvent contre le grillage' },
-  ],
+/** L'échelle : l'amateur, puis les huit organisations dans l'ordre de prestige de Cage Legacy. `bas` et `haut` : du dernier classé au champion. */
+export const ORGS: readonly Org[] = [
+  { nom: 'Circuit amateur', couleur: '#E23A2B', soiree: 'Gala amateur', regle: 'aucune', texte: '', bas: 25, haut: 33, bourse: 400 },
+  { nom: 'Split', couleur: '#E23A2B', soiree: 'Split Fight Night', regle: 'relance', texte: '+1 relance à chaque camp', bas: 31, haut: 43, bourse: 1000 },
+  { nom: 'Garden of Blood', couleur: '#8B52E8', soiree: 'Blood Night', regle: 'bourses', texte: 'Bourses +30 %', bas: 39, haut: 51, bourse: 1400 },
+  { nom: 'MMA Korner', couleur: '#3B82E6', soiree: 'MMA Korner', regle: 'camp', texte: 'Dés pareils : +2 points par groupe', bas: 47, haut: 60, bourse: 2000 },
+  { nom: 'Pure Impact', couleur: '#22A88C', soiree: 'Pure Impact', regle: 'finition', texte: 'Prime triplée si tu gagnes avant la limite', bas: 55, haut: 70, bourse: 2800 },
+  { nom: 'Ultimate Rim', couleur: '#EE7A22', soiree: 'Ultimate Rim', regle: 'salle', texte: 'Entraîneurs et packs −25 %', bas: 64, haut: 80, bourse: 4000 },
+  { nom: 'Knuckle Gate', couleur: '#8FA3B5', soiree: 'Knuckle Gate', regle: 'choix', texte: '4 cartes au choix après une victoire', bas: 74, haut: 92, bourse: 5500 },
+  { nom: 'Undisputed Cage', couleur: '#E84B8F', soiree: 'Undisputed', regle: 'longs', texte: '5 rounds à chaque combat, bourses +30 %', bas: 85, haut: 105, bourse: 7500 },
+  { nom: 'Fighting Pacific', couleur: '#1FB2D6', soiree: 'Fighting Pacific', regle: 'epiques', texte: 'Cartes gagnées : épiques au moins', bas: 97, haut: 120, bourse: 10000 },
 ];
-export const SOMMET = ETAGES.length - 1;
-
-/** Niveau de l'adversaire : du dernier classé au champion de l'étage. */
-export const FORCE: readonly { bas: number; haut: number }[] = [
-  { bas: 25, haut: 31 }, { bas: 31, haut: 43 }, { bas: 44, haut: 58 }, { bas: 59, haut: 73 }, { bas: 76, haut: 92 },
-];
-export const BOURSES = [600, 1200, 2200, 3600, 5500] as const;
+export const SOMMET = ORGS.length - 1;
+/** Un pro sans contrat ne redevient pas amateur : il combat où on le prend, au même niveau. */
+export const SANS_CONTRAT: Org = { ...ORGS[0], nom: 'Sans contrat', soiree: 'Gala régional' };
 
 export const DEFAITES_FIN = 4;
 /** Défaites d'affilée qui font perdre le contrat. */
 export const DEFAITES_RENVOI = 3;
 export const VICTOIRES_AMATEUR = 3;
-/** Rangs 1 à 10 ; 11 : pas encore classé ; 0 : champion. */
-export const NON_CLASSE = 11;
+/** Rangs 1 à 15 ; 16 : pas encore classé ; 0 : champion. */
+export const NON_CLASSE = 16;
 export const RANG_TITRE = 3;
 export const NB_DES = 5;
+/** Huit faces, huit dés au plus. */
+export const DES_MAX = 8;
 export const RELANCES = 2;
-export const PLACES = 5;
+export const PLACES = 6;
+export const NIVEAU_DEPART = 26;
 export const AGE_DEPART = 20;
-export const COMBATS_PAR_AN = 3;
-export const AGE_DECLIN = 30;
-export const AGE_ANCIEN = 32;
+export const COMBATS_PAR_AN = 2;
+export const AGE_DECLIN = 33;
+/** L'âge où plus personne ne te laisse entrer dans la cage. */
+export const AGE_FIN = 45;

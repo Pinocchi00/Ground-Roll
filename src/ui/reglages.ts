@@ -1,5 +1,5 @@
 /** Réglages du joueur, gardés sur l'appareil. Le stockage peut manquer : le jeu marche sans. */
-export interface Reglages { effets: boolean; sons: boolean; vite: boolean; record: { ceintures: number; victoires: number; texte: string } | null }
+export interface Reglages { effets: boolean; sons: boolean; musique: boolean; vite: boolean; succes: string[]; record: { ceintures: number; victoires: number; texte: string } | null }
 // « huit-faces », le premier nom du jeu : changer ces clés effacerait les carrières en cours.
 const CLE = 'huit-faces/reglages-2';
 const CLE_PARTIE = 'huit-faces/partie-2';
@@ -12,7 +12,7 @@ const ecrire = (cle: string, v: unknown): void => {
 };
 const calme = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-export const reglages: Reglages = { effets: !calme, sons: true, vite: false, record: null, ...lire<Partial<Reglages>>(CLE) };
+export const reglages: Reglages = { effets: !calme, sons: true, musique: true, vite: false, succes: [], record: null, ...lire<Partial<Reglages>>(CLE) };
 export const garderReglages = (): void => ecrire(CLE, reglages);
 export const lirePartie = <T>(): T | null => lire<T>(CLE_PARTIE);
 export const garderPartie = (p: unknown): void => ecrire(CLE_PARTIE, p);

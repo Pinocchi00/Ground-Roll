@@ -18,8 +18,11 @@ export class Fil {
     return new Promise((fin) => {
       if (this.coupe) return;
       this.taches.push({ reste: ms, duree: ms, pas: pas && ((t) => pas(courbe(t))), fin });
+      reveiller();
     });
   }
+
+  get occupe(): boolean { return this.taches.length > 0; }
 
   avancer(dt: number): void {
     if (!this.taches.length) return;
@@ -49,15 +52,23 @@ export function nouveauFil(): Fil {
 
 type Boucle = (dt: number) => void;
 const boucles = new Set<Boucle>();
-export const chaqueImage = (f: Boucle): (() => void) => { boucles.add(f); return () => boucles.delete(f); };
+export const chaqueImage = (f: Boucle): (() => void) => { boucles.add(f); reveiller(); return () => boucles.delete(f); };
 
-let dernier = 0;
+/** L'horloge dort dès que rien ne bouge : une image demandée pour rien use la batterie et gêne celles qui comptent. */
+let dernier = 0, eveillee = false;
+function reveiller(): void {
+  if (eveillee) return;
+  eveillee = true;
+  // Réveillée aussitôt endormie, elle garde son élan ; après une pause, elle repart de zéro.
+  if (performance.now() - dernier > 40) dernier = 0;
+  requestAnimationFrame(image);
+}
 function image(t: number): void {
   // Un retour d'arrière-plan ne doit pas faire sauter toute la scène d'un coup.
   const dt = Math.min(64, t - (dernier || t));
   dernier = t;
   fil.avancer(dt);
   for (const f of [...boucles]) f(dt);
-  requestAnimationFrame(image);
+  eveillee = fil.occupe || boucles.size > 0;
+  if (eveillee) requestAnimationFrame(image);
 }
-export const demarrerHorloge = (): void => { requestAnimationFrame(image); };

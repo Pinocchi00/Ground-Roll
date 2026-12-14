@@ -15,8 +15,18 @@ const hache = (n: number): number => { const x = Math.sin(n * 127.1 + 311.7) * 4
 const rgb = (h: string): [number, number, number] => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)) as [number, number, number];
 const melange = (a: readonly number[], b: readonly number[], t: number): string => `rgb(${a.map((x, i) => Math.round(lerp(x, b[i], Math.max(0, Math.min(1, t))))).join(',')})`;
 
-const TUNNEL = new Image();
+export const TUNNEL = new Image();
 TUNNEL.src = /url\(["']?(.*?)["']?\)/s.exec(getComputedStyle(document.documentElement).getPropertyValue('--tunnel'))?.[1] ?? '';
+
+/** Peint le tunnel à une couleur, une fois pour toutes. */
+export function teindreTunnel(cv: HTMLCanvasElement, couleur: string): void {
+  const c = cv.getContext('2d')!, n = TUNNEL.naturalWidth;
+  cv.width = cv.height = n;
+  c.fillStyle = couleur;
+  c.fillRect(0, 0, n, n);
+  c.globalCompositeOperation = 'destination-in';
+  c.drawImage(TUNNEL, 0, 0);
+}
 
 interface Point { x: number; y: number }
 type Genre = 'trait' | 'eclat' | 'petit' | 'onde' | 'anneau' | 'tape';
@@ -25,7 +35,7 @@ const DUREE_EFFET: Record<Genre, number> = { trait: 0.28, eclat: 0.42, petit: 0.
 interface Saut { q: Cote; texte: string; px: number; t: number; dx: number }
 interface Pion extends Point { vx: number; vy: number; elan: number; gris: number; tremble: number }
 
-export interface Decor { initiales: [string, string]; noms: [string, string]; couleur: string; enseigne: string; numero: string; petiteCage: boolean }
+export interface Decor { initiales: [string, string]; noms: [string, string]; couleur: string; enseigne: string; numero: string }
 
 export class Arene {
   private ctx: CanvasRenderingContext2D;
@@ -36,6 +46,7 @@ export class Arene {
   private Z = 100;
   private centre: Point = { x: 0, y: 0 };
   private salle = document.createElement('canvas');
+  private sol: HTMLCanvasElement | null = null;
   private pions: [Pion, Pion] = [0, 1].map((i) => ({ x: i ? 0.6 : -0.6, y: i ? -0.16 : 0.16, vx: 0, vy: 0, elan: 0, gris: 0, tremble: 0 })) as [Pion, Pion];
   private arbitre: Point = { x: 0.05, y: 0.62 };
   private effets: Effet[] = [];
@@ -77,16 +88,12 @@ export class Arene {
     const libre = this.h - haut - bas;
     this.Z = Math.max(70, Math.min(this.w * 0.455, libre * 0.455));
     this.centre = { x: this.w / 2, y: haut + libre / 2 };
+    this.sol = null;
   }
 
   /** Le tunnel, une fois pour toutes, à la couleur de l'organisation. */
   private teindre(): void {
-    const c = this.salle.getContext('2d')!, n = TUNNEL.naturalWidth;
-    this.salle.width = this.salle.height = n;
-    c.fillStyle = this.d.couleur;
-    c.fillRect(0, 0, n, n);
-    c.globalCompositeOperation = 'destination-in';
-    c.drawImage(TUNNEL, 0, 0);
+    teindreTunnel(this.salle, this.d.couleur);
   }
 
   // ---- Ce que le déroulé demande ----
@@ -113,18 +120,7 @@ export class Arene {
         this.zoom = 1;
         this.lancer('anneau', { x: 0, y: 0 });
         break;
-      case 'coup': {
-        const a = this.pions[f.q], b = this.pions[f.q ? 0 : 1];
-        a.elan = 1;
-        this.etiquette = { q: f.q, texte: f.nom.toUpperCase(), t: 0, fort: f.fort };
-        if (f.touche) {
-          this.lancer('trait', b, a, f.q);
-          this.lancer(f.fort ? 'eclat' : 'petit', b, a, f.q);
-          b.tremble = f.fort ? 1 : 0.45;
-          if (f.fort) { this.secousse = 0.5; this.ambiance = Math.min(1, this.ambiance + 0.22); } else this.ambiance = Math.min(1, this.ambiance + 0.05);
-        } else if (this.pos === 'debout') this.ecarter(f.q ? 0 : 1);
-        break;
-      }
+      case 'coup': this.etiquette = { q: f.q, texte: f.nom.toUpperCase(), t: 0, fort: f.fort }; break;
       case 'knockdown':
         this.choc(f.q ? 0 : 1);
         this.zoom = 1.18;
@@ -139,6 +135,7 @@ export class Arene {
         } else { this.pions[f.q].elan = 1; this.ecarter(f.q ? 0 : 1); }
         break;
       case 'cage': if (!f.ok) { this.pions[f.q].elan = 1; this.ecarter(f.q ? 0 : 1); } break;
+      case 'renverse': this.lancer('onde', this.pions[f.q], this.pions[f.q ? 0 : 1], f.q); this.zoom = 1.12; this.ambiance = Math.min(1, this.ambiance + 0.15); break;
       case 'releve': case 'sortie':
         this.zoom = 1;
         this.lancer('anneau', this.pions[f.q]);
@@ -161,10 +158,24 @@ export class Arene {
         break;
     }
   }
+  /** Un seul coup d'un enchaînement : il part, il arrive ou il passe à côté. */
+  frapper(q: Cote, touche: boolean, fort: boolean): void {
+    const a = this.pions[q], b = this.pions[q ? 0 : 1], biais = (hache(++this.graine) - 0.5) * 0.14;
+    const cible = { x: b.x + biais, y: b.y - biais };
+    a.elan = 1;
+    this.lancer('trait', cible, a, q);
+    if (touche) {
+      this.lancer(fort ? 'eclat' : 'petit', cible, a, q);
+      b.tremble = fort ? 1 : Math.max(b.tremble, 0.5);
+      if (fort) this.secousse = 0.5;
+      this.ambiance = Math.min(1, this.ambiance + (fort ? 0.2 : 0.03));
+    } else if (this.pos === 'debout') this.ecarter(q ? 0 : 1);
+  }
   /** Les dégâts sautent au-dessus de celui qui encaisse ; plus le coup est lourd, plus le nombre est gros. */
-  degats(q: Cote, points: number): void {
-    if (points < 1) return;
-    this.sauts.push({ q, texte: `−${points}`, px: Math.min(72, 30 + points * 1.8), t: 0, dx: (hache(++this.graine) - 0.5) * 34 });
+  degats(q: Cote, points: number, fort: boolean): void {
+    const n = Math.round(points);
+    if (n < 1) return;
+    this.sauts.push({ q, texte: `−${n}`, px: Math.min(74, (fort ? 40 : 24) + n * 1.7), t: 0, dx: (hache(++this.graine) - 0.5) * 70 });
   }
   private choc(q: Cote): void {
     const autre: Cote = q ? 0 : 1;
@@ -189,16 +200,16 @@ export class Arene {
     }
     if (this.coins) return [{ x: -0.62, y: 0.16 }, { x: 0.62, y: -0.16 }];
     if (this.pos === 'cage') {
-      const c = Math.cos(this.coin), s = Math.sin(this.coin), colle = { x: c * 0.84, y: s * 0.84 }, dom = { x: c * 0.63, y: s * 0.63 };
+      const c = Math.cos(this.coin), s = Math.sin(this.coin), colle = { x: c * 0.81, y: s * 0.81 }, dom = { x: c * 0.55, y: s * 0.55 };
       return this.dessus === 0 ? [dom, colle] : [colle, dom];
     }
     if (this.pos === 'sol') {
       const m = { x: (this.pions[0].x + this.pions[1].x) / 2, y: (this.pions[0].y + this.pions[1].y) / 2 };
-      const r = Math.hypot(m.x, m.y), k = r > 0.62 ? 0.62 / r : 1, o = 0.075;
+      const r = Math.hypot(m.x, m.y), k = r > 0.58 ? 0.58 / r : 1, o = 0.092;
       const haut = { x: m.x * k - o * 0.5, y: m.y * k - o }, bas = { x: m.x * k + o * 0.5, y: m.y * k + o };
       return this.dessus === 0 ? [haut, bas] : [bas, haut];
     }
-    const c = { x: 0.16 * Math.sin(this.t * 0.5), y: 0.12 * Math.cos(this.t * 0.37) }, d = 0.2 + 0.025 * Math.sin(this.t * 2.2);
+    const c = { x: 0.16 * Math.sin(this.t * 0.5), y: 0.12 * Math.cos(this.t * 0.37) }, d = 0.24 + 0.025 * Math.sin(this.t * 2.2);
     const u = { x: Math.cos(this.angle) * d, y: Math.sin(this.angle) * d };
     return [{ x: c.x - u.x, y: c.y - u.y }, { x: c.x + u.x, y: c.y + u.y }];
   }
@@ -219,7 +230,7 @@ export class Arene {
       p.gris += ((this.fini === i ? 1 : 0) - p.gris) * Math.min(1, dt * 7);
     }
     const [a, b] = this.pions, m = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
-    const loin = this.fini !== null ? 0.2 : 0.47, ar = this.fini !== null ? this.pions[this.fini] : m;
+    const loin = this.fini !== null ? 0.24 : 0.54, ar = this.fini !== null ? this.pions[this.fini] : m;
     const va = this.coins ? { x: 0.02, y: 0.02 } : { x: ar.x * 0.75 + (ar.x > 0.1 ? -loin : loin) * 0.9, y: ar.y * 0.75 + (ar.y > 0 ? -loin * 0.35 : loin * 0.8) };
     this.arbitre.x += (va.x - this.arbitre.x) * Math.min(1, dt * 3);
     this.arbitre.y += (va.y - this.arbitre.y) * Math.min(1, dt * 3);
@@ -242,9 +253,9 @@ export class Arene {
     c.globalAlpha = 0.6 + 0.4 * chaud;
     if (this.salle.width > 300) c.drawImage(this.salle, X(0) - cote / 2, Y(0) - cote / 2, cote, cote);
     c.globalAlpha = 1;
-    this.tapis(c, X, Y, Z);
+    this.poserTapis(c, X, Y, Z);
     if (this.fleche) this.peindreFleche(c, X, Y, dt);
-    const r = 0.125;
+    const r = 0.155;
     this.pion(c, X(this.arbitre.x), Y(this.arbitre.y), 0.08 * Z, BLANC, NOIR, '', NOIR, null);
     // L'arbitre : un petit pion rayé, sans lettre, pour qu'on ne le prenne jamais pour un combattant.
     c.fillStyle = NOIR;
@@ -252,7 +263,7 @@ export class Arene {
     const ordre: Cote[] = this.pos === 'sol' && this.dessus === 0 ? [1, 0] : this.fini === 1 ? [1, 0] : [0, 1];
     if (this.pos === 'sol' && this.fini === null && !this.coins) {
       c.strokeStyle = NOIR; c.lineWidth = 3; c.setLineDash([9, 8]); c.lineDashOffset = calme ? 0 : -this.t * 26;
-      c.beginPath(); c.arc(X(m.x), Y(m.y), 0.25 * Z, 0, TAU); c.stroke(); c.setLineDash([]);
+      c.beginPath(); c.arc(X(m.x), Y(m.y), 0.3 * Z, 0, TAU); c.stroke(); c.setLineDash([]);
     }
     for (const i of ordre) {
       const p = this.pions[i], q = this.pions[i ? 0 : 1], face = Math.atan2(q.y - p.y, q.x - p.x), e = Math.sin(p.elan * Math.PI) * 0.085;
@@ -261,7 +272,7 @@ export class Arene {
       this.pion(c, x, y, r * Z * (1 - 0.1 * p.gris), col, dark, this.d.initiales[i], NOIR, p.gris > 0.5 ? null : face);
     }
     if (this.prise >= 0) {
-      const arc = (bout: number, l: number, coul: string): void => { c.strokeStyle = coul; c.lineWidth = l; c.beginPath(); c.arc(X(m.x), Y(m.y), 0.31 * Z, -Math.PI / 2, -Math.PI / 2 + TAU * bout); c.stroke(); };
+      const arc = (bout: number, l: number, coul: string): void => { c.strokeStyle = coul; c.lineWidth = l; c.beginPath(); c.arc(X(m.x), Y(m.y), 0.36 * Z, -Math.PI / 2, -Math.PI / 2 + TAU * bout); c.stroke(); };
       arc(0.999, 15, NOIR);
       arc(Math.max(0.001, Math.min(0.995, this.prise)), 9, melange(this.dessus ? LUI : MOI, LUI, 0));
     }
@@ -280,7 +291,7 @@ export class Arene {
     const p = this.pions[i], q = this.pions[i ? 0 : 1];
     const sens = p.y > q.y || (p.y === q.y && i === 1) ? 1 : -1;
     // Au sol, les noms passent à l'extérieur de l'anneau, au-dessus et en dessous du tas.
-    return this.pos === 'sol' && this.fini === null && !this.coins ? (p.y + q.y) / 2 - p.y + sens * 0.45 : sens * 0.21;
+    return this.pos === 'sol' && this.fini === null && !this.coins ? (p.y + q.y) / 2 - p.y + sens * 0.5 : sens * 0.245;
   }
 
   private octogone(c: CanvasRenderingContext2D, X: (x: number) => number, Y: (y: number) => number, r: number): void {
@@ -303,6 +314,21 @@ export class Arene {
     c.fillStyle = coul;
     c.fill();
   }
+  /** Le tapis ne bouge pas : il est peint une fois, à la taille du plus gros plan, puis seulement posé. Les polices ont eu le temps d'arriver. */
+  private poserTapis(c: CanvasRenderingContext2D, X: (x: number) => number, Y: (y: number) => number, Z: number): void {
+    if (this.t < 0.4) { this.tapis(c, X, Y, Z); return; }
+    const demi = 1.3;
+    if (!this.sol) {
+      const grand = this.Z * 1.2 * this.k;
+      this.sol = document.createElement('canvas');
+      this.sol.width = this.sol.height = Math.ceil(2 * demi * grand);
+      // Les traits gardent l'épaisseur qu'ils ont à l'écran.
+      const d = this.sol.getContext('2d')!, pos = (v: number): number => (v + demi) * grand / this.k;
+      d.scale(this.k, this.k);
+      this.tapis(d, pos, pos, grand / this.k);
+    }
+    c.drawImage(this.sol, X(-demi), Y(-demi), 2 * demi * Z, 2 * demi * Z);
+  }
   private tapis(c: CanvasRenderingContext2D, X: (x: number) => number, Y: (y: number) => number, Z: number): void {
     const rempli = (r: number, f: string | CanvasGradient): void => { this.octogone(c, X, Y, r); c.fillStyle = f; c.fill(); };
     rempli(1.17, NOIR);
@@ -320,7 +346,7 @@ export class Arene {
     c.font = `800 ${0.135 * Z}px ${FONT}`; c.fillText(this.d.enseigne.toUpperCase(), X(0), Y(-0.17));
     c.globalAlpha = 1;
     this.octogone(c, X, Y, 1);
-    c.strokeStyle = NOIR; c.lineWidth = this.d.petiteCage ? 9 : 5; c.stroke();
+    c.strokeStyle = NOIR; c.lineWidth = 5; c.stroke();
     for (let i = 0; i < 8; i++) {
       const a = SEG / 2 + i * SEG, q = 1.04 / Math.cos(SEG / 2), x = X(Math.cos(a) * q), y = Y(Math.sin(a) * q), t = Math.max(6, 0.05 * Z);
       c.fillStyle = NOIR; c.beginPath(); c.arc(x, y, t, 0, TAU); c.fill();
@@ -379,7 +405,7 @@ export class Arene {
       s.t += dt;
       const p = this.pions[s.q], k = Math.min(1, s.t / 0.12), px = s.px * (1 + 0.5 * (1 - k));
       const q = this.pions[s.q ? 0 : 1], cote = p.x >= q.x ? 1 : -1; // du côté où il n'y a personne
-      const x = Math.max(40, Math.min(this.w - 40, X(p.x) + cote * (0.2 * Z + px * 0.5) + s.dx * 0.4)), y = Y(p.y) - ease(s.t / 0.9) * 54;
+      const x = Math.max(40, Math.min(this.w - 40, X(p.x) + cote * (0.24 * Z + px * 0.5) + s.dx * 0.4)), y = Y(p.y) - ease(s.t / 0.9) * 54;
       c.globalAlpha = Math.max(0, Math.min(1, (1 - s.t) / 0.3));
       c.font = `800 ${px}px ${FONT}`;
       c.strokeStyle = NOIR; c.lineWidth = px * 0.3; c.strokeText(s.texte, x, y);

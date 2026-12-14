@@ -1,46 +1,44 @@
 import { suivre, type Cote, type Fait, type Position } from '../core/combat.ts';
-import { niveau } from '../core/donnees.ts';
-import { defaites, orgDe, rounds, victoires, type Identite, type Partie } from '../core/partie.ts';
-import { $, $$, app, bouton, claquer, confettis, esc, largeur, taille, vibrer } from './commun.ts';
+import { niveauDe, orgDe, rounds, type Identite, type Partie } from '../core/partie.ts';
+import { $, $$, app, bilan, claquer, confettis, esc, largeur, taille, vibrer } from './commun.ts';
 import { Arene } from './arene.ts';
-import { ico, icoStat, type Icone } from './icones.ts';
+import { ico } from './icones.ts';
 import { garderReglages, reglages } from './reglages.ts';
-import { jouerAir, jouerSon, salle, sonDuFait } from './sons.ts';
+import { jouerSon, salle, sonDuFait } from './sons.ts';
 import { chaqueImage, filCourant } from './temps.ts';
 
 const ORDINAL = (n: number): string => (n === 1 ? '1er' : `${n}e`);
 const horloge = (sec: number): string => { const r = Math.max(0, 300 - sec); return `${Math.floor(r / 60)}:${String(Math.floor(r % 60)).padStart(2, '0')}`; };
-const NOM_POSITION: Record<Position, string> = { debout: 'Debout', cage: 'Contre la cage', sol: 'Au sol' };
-const SIGNE: Record<Position, number> = { debout: 0, cage: 2, sol: 4 };
 
 /** `grand` : le mot en travers de l'écran. Il prend la couleur de celui à qui il profite : jaune pour toi, rouge pour lui. */
-interface Scene { texte: string; duree: number; grand?: { mot: string; sous: string; pour?: Cote }; frise?: Icone | number }
+interface Scene { texte: string; duree: number; grand?: { mot: string; sous: string; pour?: Cote } }
 
-/** Ce que chaque fait dit à l'écran, et combien de temps il faut pour le lire. */
+/** Ce que chaque fait dit à l'écran, et combien de temps il faut pour le lire. Un enchaînement dure le temps de ses coups. */
 function raconter(f: Fait, noms: [string, string], total: number): Scene {
   const a = 'q' in f ? noms[f.q] : '', b = 'q' in f ? noms[f.q ? 0 : 1] : '';
   switch (f.t) {
-    case 'round': return { texte: f.n === 1 ? 'C’est parti !' : 'Ça repart !', duree: 950, grand: { mot: `Round ${f.n}`, sous: f.n === total ? 'Dernier round' : `sur ${total}` } };
-    case 'coup': return f.touche
-      ? { texte: f.fort ? `${a} touche fort : ${f.nom.toLowerCase()}` : `${f.nom} de ${a}`, duree: f.fort ? 620 : 430 }
-      : { texte: f.pos === 'debout' ? `${b} esquive` : `${b} se protège`, duree: 330 };
-    case 'knockdown': return { texte: `${a} envoie ${b} au tapis`, duree: 1500, grand: { mot: 'Knockdown', sous: `${f.nom} de ${a}`, pour: f.q }, frise: 'ko' };
-    case 'ralenti': return { texte: `${a} ne sent plus sa jambe`, duree: 950, grand: { mot: 'Jambe coupée', sous: `${a} est ralenti`, pour: f.q ? 0 : 1 }, frise: 1 };
-    case 'cage': return f.ok ? { texte: `${a} plaque ${b} contre la cage`, duree: 750 } : { texte: `${b} évite l’accrochage`, duree: 380 };
-    case 'sortie': return { texte: `${a} se décolle de la cage`, duree: 600 };
-    case 'amenee': return f.ok
-      ? { texte: `${a} amène ${b} au sol`, duree: 1250, grand: { mot: 'Au sol', sous: f.eclair ? `Amenée éclair de ${a}` : `${a} est au-dessus`, pour: f.q }, frise: 3 }
-      : { texte: `${b} défend l’amenée`, duree: 560 };
-    case 'releve': return { texte: `${a} se relève`, duree: 700 };
-    case 'soumission': return { texte: f.ok ? `${a} serre, ${b} est pris` : `${b} cherche la sortie`, duree: f.ok ? 1500 : 1900, grand: { mot: 'Soumission', sous: `${f.nom} de ${a}`, pour: f.q }, frise: 4 };
-    case 'miracle': return { texte: `${a} tient encore debout`, duree: 1300, grand: { mot: 'Miraculé', sous: `${a} survit`, pour: f.q }, frise: 7 };
-    case 'cloche': return { texte: `Fin du ${ORDINAL(f.n)} round`, duree: f.n === total ? 700 : 800 };
+    case 'round': return { texte: f.n === 1 ? 'C’est parti !' : 'Ça repart !', duree: 900, grand: { mot: `Round ${f.n}`, sous: f.n === total ? 'Dernier round' : `sur ${total}` } };
+    case 'coup': return f.touches
+      ? { texte: f.fort ? `${a} touche fort : ${f.nom.toLowerCase()}` : f.lances > 1 ? `${a} : ${f.touches} sur ${f.lances}` : `${f.nom} de ${a}`, duree: f.fort ? 360 : 190 }
+      : { texte: f.pos === 'debout' ? `${b} esquive tout` : `${b} se protège`, duree: 190 };
+    case 'knockdown': return { texte: `${b} va au sol !`, duree: 1200, grand: { mot: 'Knockdown', sous: f.nom, pour: f.q } };
+    case 'ralenti': return { texte: `${a} ralentit, ses jambes lâchent`, duree: 750 };
+    case 'cage': return f.ok ? { texte: `${a} bloque ${b} contre la cage`, duree: 650 } : { texte: `${b} tourne et s’échappe`, duree: 400 };
+    case 'sortie': return { texte: `${a} se décolle de la cage`, duree: 500 };
+    case 'amenee': return f.ok ? { texte: `${a} amène ${b} au sol`, duree: 950, grand: { mot: 'Au sol', sous: `${a} est au-dessus`, pour: f.q } } : { texte: `${b} défend l’amenée`, duree: 480 };
+    case 'renverse': return { texte: `${a} renverse et passe au-dessus`, duree: 850, grand: { mot: 'Renversé', sous: `${a} est au-dessus`, pour: f.q } };
+    case 'releve': return { texte: `${a} se relève`, duree: 550 };
+    case 'soumission': return { texte: f.ok ? `${a} serre, ${b} est pris` : `${b} cherche la sortie`, duree: f.ok ? 1450 : 1500, grand: { mot: f.nom, sous: `${a} cherche l’abandon`, pour: f.q } };
+    case 'miracle': return { texte: `${a} tient encore debout`, duree: 1200, grand: { mot: 'Miraculé', sous: `${a} survit`, pour: f.q } };
+    case 'cloche': {
+      const [x, y] = f.points, q: Cote = x > y ? 0 : 1;
+      return { texte: `Fin du ${ORDINAL(f.n)} round`, duree: 1250, grand: { mot: `${x}-${y}`, sous: `${ORDINAL(f.n)} round pour ${noms[q]}`, pour: q } };
+    }
     case 'fin': {
-      const decision = f.methode.startsWith('D');
+      const decision = f.methode.startsWith('D'), tape = f.methode === 'Soumission';
       return {
-        texte: decision ? `${a} gagne aux points` : f.methode === 'Soumission' ? `${b} abandonne` : `${a} met fin au combat`, duree: 1900,
-        grand: { mot: decision ? 'Décision' : f.methode === 'Soumission' ? (f.q ? 'Tu tapes' : 'Il tape') : f.methode, sous: decision ? `${a} · ${f.methode === 'Décision unanime' ? 'unanime' : 'partagée'}` : f.detail, pour: f.q },
-        frise: decision ? 'juges' : f.methode === 'Soumission' ? 4 : 'ko',
+        texte: decision ? `${a} gagne aux points` : tape ? `${b} abandonne` : `${a} met fin au combat`, duree: decision ? 3200 : 2000,
+        grand: { mot: decision ? a : tape ? (f.q ? 'Tu tapes' : 'Il tape') : f.methode, sous: decision ? f.methode : f.detail, pour: f.q },
       };
     }
   }
@@ -48,35 +46,30 @@ function raconter(f: Fait, noms: [string, string], total: number): Scene {
 
 export async function ecranCombat(p: Partie): Promise<void> {
   const b = p.bilan!, a = b.adversaire, org = orgDe(p), fil = filCourant(), nbRounds = rounds(p, a);
-  const perdu = !b.victoire;
   const noms: [string, string] = [p.identite.nom, a.identite.nom];
   const initiales: [string, string] = noms[0][0] === noms[1][0] ? [noms[0].slice(0, 2), noms[1].slice(0, 2)] : [noms[0][0], noms[1][0]];
   if (initiales[0] === initiales[1]) initiales[1] = `${noms[1][0]}2`;
-  const camp = (i: Identite, v: number, d: number, niv: number, q: Cote): string => `<div class="tab-c ${q ? 'b' : 'a'}"><strong style="${taille(i.nom, 30, largeur() / 2 - 62)}">${esc(i.nom)}</strong>
-    <span class="tab-i"><b>${v}-${d}</b><span>Niv ${niv}</span></span><div class="vie" role="meter" aria-label="Vie de ${esc(i.nom)}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100"><i class="suivi"></i><i class="reste"></i></div></div>`;
+  // Le palmarès d'avant ce combat : celui d'après dirait déjà qui gagne.
+  const [v, d] = bilan(p).split('-').map(Number), avantMoi = `${v - +b.victoire}-${d - +!b.victoire}`;
+  const camp = (i: Identite, pal: string, niv: number, q: Cote): string => `<div class="tab-c ${q ? 'b' : 'a'}"><span class="tab-n"><strong style="${taille(i.nom, 24, largeur() / 2 - 92)}">${esc(i.nom)}</strong><small>${pal}</small><b>${niv}</b></span>
+    <div class="tab-v">${ico('coeur', 12)}<div class="vie" role="meter" aria-label="Vie de ${esc(i.nom)}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100"><i class="suivi"></i><i class="reste"></i></div></div><div class="tab-v" aria-hidden="true">${ico('souffle', 12)}<div class="souffle"><i></i></div></div></div>`;
   app().className = 'combat';
   app().innerHTML = `<canvas class="arene" role="img" aria-label="La cage vue du dessus"></canvas><i class="eclair" aria-hidden="true"></i>
-    <div class="haut"><div class="tab">
-      ${camp(p.identite, victoires(p) - +b.victoire, defaites(p) - +perdu, niveau(p.stats), 0)}
-      <div class="tab-h"><span>Round 1</span><b>5:00</b></div>
-      ${camp(a.identite, a.v, a.d, niveau(a.stats), 1)}</div>
-    <div class="etats" role="status">${(['debout', 'cage', 'sol'] as const).map((x) => `<span data-p="${x}">${icoStat(SIGNE[x], 19, 'var(--f)')}<span><b>${NOM_POSITION[x]}</b><small></small></span></span>`).join('')}</div></div>
+    <div class="haut"><div class="tab">${camp(p.identite, avantMoi, b.moi, 0)}<div class="tab-h"><b>5:00</b><span>R1</span></div>${camp(a.identite, `${a.v}-${a.d}`, niveauDe(a), 1)}</div></div>
+    <div class="compteurs" aria-hidden="true">${[0, 1].map((q) => `<span class="${q ? 'b' : 'a'}"><b>0</b><small>touchés</small><em></em></span>`).join('')}</div>
     <div class="repere" aria-live="polite"></div>
-    <div class="bas"><div class="recit"><span class="recit-q"></span><b class="recit-t"></b></div>
-      <div class="frise">${Array.from({ length: nbRounds }, (_, i) => `<span><em>R${i + 1}</em></span>`).join('')}<i class="tete"></i></div>
-      <div class="action deux">${bouton('Vitesse ×2', `data-c="vite" aria-pressed="${reglages.vite}"`, 'petit')}${bouton(`Passer ${ico('fleche', 15)}`, 'data-c="passer"', 'petit')}</div></div>`;
+    <div class="bas"><div class="recit" role="status"></div>
+      <div class="pied"><div class="notes">${Array.from({ length: nbRounds }, (_, i) => `<span><small>R${i + 1}</small><b></b></span>`).join('')}</div><button data-c="vite" aria-pressed="${reglages.vite}" aria-label="Vitesse double">×2</button><button data-c="passer" aria-label="Passer le combat">${ico('fleche', 17)}${ico('fleche', 17)}</button></div></div>`;
 
-  const zone = app(), arene = new Arene($<HTMLCanvasElement>('.arene', zone), {
-    initiales, noms: [noms[0].toUpperCase(), noms[1].toUpperCase()], couleur: org.couleur, enseigne: org.soiree, numero: String(p.carriere.length), petiteCage: org.regle === 'cage',
-  });
+  const zone = app(), arene = new Arene($<HTMLCanvasElement>('.arene', zone), { initiales, noms: [noms[0].toUpperCase(), noms[1].toUpperCase()], couleur: org.couleur, enseigne: org.soiree, numero: String(p.carriere.length) });
   const cadrer = (): void => arene.mesurer($('.haut', zone).getBoundingClientRect().bottom, zone.getBoundingClientRect().bottom - $('.bas', zone).getBoundingClientRect().top);
   cadrer();
   // Les polices arrivent avec la page ; le cadre se recale si l'écran tourne.
   addEventListener('resize', cadrer);
   const arreter = chaqueImage((ms) => { if (zone.isConnected) arene.image(ms * Math.min(2, fil.vitesse)); else { arreter(); removeEventListener('resize', cadrer); } });
 
-  const vies = $$('.vie', zone), repere = $('.repere', zone), recitQ = $('.recit-q', zone), recitT = $('.recit-t', zone), tete = $('.tete', zone), boite = $('.tab-h', zone), cases = $$('.frise > span', zone);
-  const regler = (): void => { fil.vitesse = reglages.vite ? 2 : 1; };
+  const vies = $$('.vie', zone), souffles = $$('.souffle', zone), compteurs = $$('.compteurs > span', zone), repere = $('.repere', zone), recit = $('.recit', zone), chrono = $('.tab-h b', zone), tour = $('.tab-h span', zone), notes = $$('.notes > span', zone);
+  const regler = (): void => { fil.vitesse = reglages.vite ? 1.8 : 1; };
   regler();
   let passe = false;
   zone.addEventListener('click', (e) => {
@@ -90,78 +83,87 @@ export async function ecranCombat(p: Partie): Promise<void> {
   });
 
   let pos: Position = 'debout', dessus: Cote = 0, round = 1, derniere = 0, avant: readonly [number, number] = [1, 1];
-  const montrerVie = (v: readonly [number, number]): void => v.forEach((x, i) => {
-    vies[i].style.setProperty('--v', String(x));
-    vies[i].classList.toggle('faible', x < 0.3);
-    vies[i].setAttribute('aria-valuenow', String(Math.round(x * 100)));
-  });
+  const touches = [0, 0], lances = [0, 0];
+  const montrerVie = (q: Cote, x: number): void => {
+    vies[q].style.setProperty('--v', String(x));
+    vies[q].classList.toggle('faible', x < 0.3);
+    vies[q].setAttribute('aria-valuenow', String(Math.round(x * 100)));
+  };
+  const compter = (q: Cote): void => {
+    $('b', compteurs[q]).textContent = String(touches[q]);
+    $('em', compteurs[q]).textContent = `sur ${lances[q]}`;
+  };
+  /** L'enchaînement, coup après coup : chacun part, touche ou manque, et retire sa part de vie. */
+  async function enchainer(f: Fait & { t: 'coup' }): Promise<void> {
+    const c: Cote = f.q ? 0 : 1, perte = Math.max(0, avant[c] - f.vie[c]), l = f.lances;
+    let reste = f.touches, vu = avant[c];
+    for (let i = 0; i < l; i++) {
+      // Les coups qui touchent se répartissent dans l'enchaînement ; un coup fort le conclut.
+      const touche = f.fort ? l - i <= reste : Math.floor(((i + 1) * f.touches) / l) > Math.floor((i * f.touches) / l), dernier = touche && reste === 1;
+      lances[f.q]++;
+      arene.frapper(f.q, touche, f.fort && dernier);
+      if (touche) {
+        reste--;
+        touches[f.q]++;
+        const part = f.fort ? (dernier ? 0.6 + 0.4 / f.touches : 0.4 / f.touches) : 1 / f.touches;
+        vu = dernier ? f.vie[c] : vu - perte * part;
+        montrerVie(c, vu);
+        arene.degats(c, perte * part * 100, f.fort && dernier);
+      }
+      compter(f.q);
+      if (!passe) jouerSon(touche ? (f.fort && dernier ? `fort${i % 2 as 0 | 1}` : `coup${(f.sec + i) % 3 as 0 | 1 | 2}`) : 'esquive', 0, touche ? 1 : 0.5);
+      if (f.fort && dernier) { claquer(vies[c], 1.12); vibrer(30); }
+      await fil.attendre(l > 1 ? 125 : 210);
+    }
+  }
   salle(true);
   for (const f of b.resultat.faits) {
-    const son = sonDuFait(f);
+    const son = f.t === 'coup' ? null : sonDuFait(f);
     if (son && (!passe || f.t === 'fin')) jouerSon(son);
-    if (f.t === 'fin') { salle(false); jouerAir(perdu ? 'defaite' : b.suite === 'ceinture' ? 'ceinture' : 'victoire'); }
-    if (f.t === 'round') { round = f.n; derniere = 0; }
+    if (f.t === 'round') { round = f.n; derniere = 0; tour.textContent = `R${round}`; }
+    const s = raconter(f, noms, nbRounds);
+    recit.textContent = s.texte;
+    recit.style.cssText = taille(s.texte, 24, largeur() - 60);
     [pos, dessus] = suivre(f, pos, dessus);
-    const s = raconter(f, noms, nbRounds), total = (round - 1 + f.sec / 300) / nbRounds;
     arene.jouer(f, pos, dessus);
-    montrerVie(f.vie);
-    if (f.t !== 'round') f.vie.forEach((v, i) => {
-      const perduPoints = Math.round((avant[i] - v) * 100);
-      arene.degats(i as Cote, perduPoints);
-      if (perduPoints >= 8) claquer(vies[i], 1.12);
-    });
+    if (f.t === 'coup') await enchainer(f);
+    f.vie.forEach((x, i) => montrerVie(i as Cote, x));
+    f.souffle.forEach((x, i) => souffles[i].style.setProperty('--v', String(x)));
     avant = f.vie;
-    $$('[data-p]', zone).forEach((x) => {
-      const on = x.dataset.p === pos, qui = on && pos !== 'debout' ? (dessus ? 'r' : 'j') : on ? 'n' : '';
-      if (x.dataset.q === qui) return;
-      x.dataset.q = qui;
-      x.className = `${on ? 'on' : ''} ${qui}`;
-      $('small', x).textContent = !on || pos === 'debout' ? '' : pos === 'sol' ? (dessus ? 'lui au-dessus' : 'toi au-dessus') : dessus ? 'il te bloque' : 'tu le bloques';
-      if (on) claquer(x, 1.2);
-    });
-    recitQ.textContent = `${ORDINAL(round)} round · ${horloge(f.sec)}`;
-    recitT.textContent = s.texte;
-    recitT.style.cssText = taille(s.texte, 25, largeur() - 60);
-    boite.firstElementChild!.textContent = `Round ${round}`;
-    if (s.frise) {
-      // À sa place dans le round, mais jamais sur la marque d'avant ; un round trop plein garde les premières.
-      const boiteR = cases[round - 1], deja = boiteR.querySelectorAll<HTMLElement>('i'), l = boiteR.clientWidth, lui = s.grand?.pour === 1;
-      const x = Math.min(l - 15, Math.max(36, (f.sec / 300) * l, deja.length ? parseFloat(deja[deja.length - 1].style.left) + 28 : 0));
-      if (f.t === 'fin' || !deja.length || x - parseFloat(deja[deja.length - 1].style.left) >= 27) {
-        const i = document.createElement('i'), fond = lui ? '#E23A2B' : '#F0B220';
-        if (f.t === 'fin' && deja.length && x - parseFloat(deja[deja.length - 1].style.left) < 27) deja[deja.length - 1].remove();
-        i.className = `octr ${lui ? 'r' : ''}`;
-        i.style.left = `${x}px`;
-        i.innerHTML = typeof s.frise === 'number' ? icoStat(s.frise, 17, fond) : ico(s.frise, 16, fond);
-        boiteR.append(i);
-        claquer(i);
-      }
+    if (f.t === 'cloche') {
+      const n = notes[f.n - 1];
+      n.className = f.points[0] > f.points[1] ? 'a' : 'b';
+      $('b', n).textContent = f.points.join('-');
+      claquer(n, 1.6);
     }
-    repere.innerHTML = s.grand ? `<div class="rep ${s.grand.pour === undefined ? '' : s.grand.pour ? 'r' : 'j'}"><b style="${taille(s.grand.mot, f.t === 'fin' || f.t === 'knockdown' ? 140 : 74, largeur() - 34)}">${s.grand.mot}</b><span>${s.grand.sous}</span>${f.t === 'soumission' ? '<i class="etau"><i></i></i>' : ''}</div>` : '';
+    const juges = f.t === 'fin' && f.methode.startsWith('D') ? `<span class="juges">${[0, 1, 2].map((j) => { const t = b.resultat.juges.reduce((x, r) => [x[0] + r[j][0], x[1] + r[j][1]], [0, 0]); return `<span><small>Juge ${j + 1}</small><b>${t.join('-')}</b></span>`; }).join('')}</span>` : '';
+    repere.innerHTML = s.grand ? `<div class="rep ${s.grand.pour === undefined ? '' : s.grand.pour ? 'r' : 'j'}"><b style="${taille(s.grand.mot, f.t === 'fin' || f.t === 'knockdown' ? 120 : 58, largeur() - 34)}">${esc(s.grand.mot)}</b><span>${esc(s.grand.sous)}</span>${juges}${f.t === 'soumission' ? '<i class="etau"><i></i></i>' : ''}</div>` : '';
     if (s.grand) {
-      claquer(repere.firstElementChild, 1.7);
+      claquer(repere.firstElementChild, 1.6);
       if (f.t === 'knockdown' || f.t === 'fin') {
         vibrer(f.t === 'fin' ? [60, 50, 120] : 60);
-        if (reglages.effets && !passe) $('.eclair', zone).animate([{ opacity: 0.85 }, { opacity: 0 }], { duration: 260, easing: 'ease-out' });
+        if (reglages.effets && !passe) $('.eclair', zone).animate([{ opacity: 0.75 }, { opacity: 0 }], { duration: 300, easing: 'ease-out' });
       }
-      if (f.t === 'fin' && f.q === 0 && !f.methode.startsWith('D')) confettis(130, zone);
+      if (f.t === 'fin' && f.q === 0 && !f.methode.startsWith('D')) confettis(110, zone);
     }
-    const de = derniere;
+    const de = derniere, etau = repere.querySelector<HTMLElement>('.etau i');
     derniere = f.sec;
-    const chrono = $('b', boite), etau = repere.querySelector<HTMLElement>('.etau i');
+    let ecrit = '';
     await fil.animer(s.duree, (t) => {
-      chrono.textContent = horloge(de + (f.sec - de) * Math.min(1, t * 1.5));
-      tete.style.left = `${(total - ((f.sec - de) / 300 / nbRounds) * (1 - Math.min(1, t * 1.5))) * 100}%`;
-      if (etau && f.t === 'soumission') etau.style.width = `${f.serre * Math.min(1, t * 1.35) * 100}%`;
+      const h = horloge(de + (f.sec - de) * Math.min(1, t * 1.5));
+      if (h !== ecrit) chrono.textContent = ecrit = h;
+      if (etau && f.t === 'soumission') etau.style.transform = `scaleX(${f.serre * Math.min(1, t * 1.35)})`;
     });
     // La prise cède : on le dit avant de repartir.
     if (f.t === 'soumission' && !f.ok) {
-      repere.innerHTML = `<div class="rep ${f.q ? 'j' : 'r'}"><b style="${taille('Il s’en sort', 60, largeur() - 34)}">${f.q ? 'Tu t’en sors' : 'Il s’en sort'}</b></div>`;
+      const mot = f.q ? 'Tu t’en sors' : 'Il s’en sort';
+      repere.innerHTML = `<div class="rep ${f.q ? 'j' : 'r'}"><b style="${taille(mot, 54, largeur() - 34)}">${mot}</b></div>`;
       claquer(repere.firstElementChild, 1.3);
       if (!passe) jouerSon('echappe');
-      await fil.attendre(500);
+      await fil.attendre(450);
     }
   }
+  salle(false);
   arreter();
   removeEventListener('resize', cadrer);
 }

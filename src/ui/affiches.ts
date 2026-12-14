@@ -1,9 +1,9 @@
-import { COULEURS } from '../core/donnees.ts';
+import { RARETES, type Rarete } from '../core/cartes.ts';
 import { ENSEIGNES } from './icones.ts';
 
 /**
  * L'affiche d'une carte : un seul geste graphique, taillé dans l'octogone, les barres et la coupe à 45°.
- * Trois encres : F le fond, E le dessin, A l'accent. La carte donne la couleur, la rareté dit où elle va. Cadre de 120 × 120, tout déborde exprès.
+ * Trois encres : F le fond, E le dessin, A l'accent. La rareté donne la couleur. Cadre de 120 × 120, tout déborde exprès.
  */
 const o = (x: number, y: number, r: number): string => {
   const a = r * 0.4142;
@@ -79,18 +79,53 @@ export const AFFICHES: Record<string, string> = {
   eclair: `${f('M-4-4h40v46l30 30v52H26V88L-4 58z')}${f('M44-4h40v30l40 40v58H84V82L44 42z', 'A')}`,
   // Rien ne passe.
   mur: `${serie(5, (r) => serie(4, (i) => { const x = -22 + i * 42 + (r % 2 ? 21 : 0), y = 1 + r * 24; return f(`M${x + 5} ${y}h28l5 5v12l-5 5h-28l-5-5v-12z`, r === 2 && i === 1 ? 'A' : 'E'); }))}`,
+
+  // La glace, taillée net.
+  glace: `${f('M60 4l34 24v50L60 116 26 78V28z')}${f('M60 4l34 24-34 14-34-14z', 'A')}${l('M60 42v74M26 28l34 14 34-14M26 78l34-36 34 36', 4, 'F')}`,
+  // Petit, puis grand.
+  unedeux: `${enseigne(0, -8, 44, 1.3, 'A')}${enseigne(0, 38, -6, 1.9)}`,
+  // La lame passe à ras.
+  faucheur: `${serie(6, (i) => f(barre(6 + i * 20, 18, 10, 66)))}${f('M-4 92L124 44v26L-4 118z', 'F')}${f('M-4 98L124 50v14L-4 112z', 'A')}`,
+  corps: `${f(o(40, 60, 46))}${f(o(80, 60, 46), 'A')}${f('M60 26l14 14v40L60 94 46 80V40z', 'F')}`,
+  // Un cylindre qui avance sur tout.
+  rouleau: `${serie(5, (i) => f(barre(-4, 4 + i * 24, 128, 12), i === 2 ? 'A' : 'E'))}${f(o(74, 60, 42), 'F')}${f(anneau(74, 60, 36, 12))}${f(o(74, 60, 12), 'A')}`,
+  toile: `${serie(4, (i) => l(o(60, 60, 14 + i * 16), 4))}${l('M60-4v128M-4 60h128M14 14l92 92M106 14l-92 92', 4)}${f(o(60, 60, 11), 'A')}`,
+  pivot: `${f('M60 6l40 18 14 40-22 8-8-24-24-10z')}${f('M60 114L20 96 6 56l22-8 8 24 24 10z', 'A')}${f(o(60, 60, 11))}`,
+  roc: `${f('M12 112V58l20-28 26-18 34 14 18 34v52z')}${f('M58 12l34 14-14 26-28 4zM110 60v52H84l-6-60z', 'A')}${l('M32 30l18 26-14 56', 4, 'F')}`,
+  apnee: `${serie(4, (i) => l(`M-6 ${22 + i * 14}l22 10 22-10 22 10 22-10 22 10 22-10`, 6))}${f(o(60, 94, 17), 'A')}${f(o(92, 84, 7))}${f(o(30, 88, 5))}`,
+  releve: `${serie(5, (i) => l(`M18 ${112 - i * 17}h84`, 8, i === 4 ? 'A' : 'E'))}${f('M60-2l34 34H76v10H44V32H26z', 'A')}`,
+  defense: `${serie(4, (i) => f(barre(6 + i * 29, 10, 20, 100)))}${f(barre(-4, 44, 128, 30), 'F')}${f(barre(-4, 50, 128, 18), 'A')}`,
+  marteau: `${f('M12 10h96v44H74L66 64H54l-8-10H12z')}${f('M50 64h20v56H50z', 'A')}`,
+  coudes: `${f('M-4 24h60l34 34-34 34-22-22 12-12-12-12H-4z')}${f('M92 8h14l14 14v76l-14 14H92z', 'A')}`,
+  // Le petit devant le très grand.
+  fort: `${f('M34 124V40L52 14h44l22 26v84z')}${f('M4 124V96l8-10h14l8 10v28z', 'A')}`,
+  interets: `${serie(4, (i) => f(`M${14 + i * 4} ${100 - i * 26}h${92 - i * 8}l6 8v10H${8 + i * 4}v-10z`, i === 3 ? 'A' : 'E'))}`,
+  garde: `${f('M10 10h42v80L38 112 10 84z')}${f('M110 10H68v80l14 22 28-28z')}${f('M54 30h12v46H54z', 'A')}`,
+  frappeur: `${enseigne(0, -4, -4, 1.25)}${enseigne(1, 60, -2, 1.25, 'A')}${enseigne(2, 26, 58, 1.35)}`,
+  grappleur: `${enseigne(3, -4, -2, 1.25)}${enseigne(4, 62, -2, 1.25, 'A')}${enseigne(7, 28, 58, 1.35)}`,
+  forteresse: `${f('M4 120V34h16V18h16v16h12V18h24v16h12V18h16v16h16v86z')}${f('M46 120V84l14-14 14 14v36z', 'A')}`,
+  gros: `${f(o(60, 64, 54))}${f(o(60, 64, 40), 'F')}${f(o(60, 64, 30), 'A')}${f(o(16, 14, 10))}${f(o(104, 14, 10))}`,
+  serie: `${serie(6, (i) => f(`M${-6 + i * 22} ${108 - i * 14}l14-14 14 14v26h-28z`, i === 5 ? 'A' : 'E'))}`,
+  titre: `${f('M-4 44h36v34H-4zM88 44h36v34H88z')}${f('M42 22h36l18 18v42l-18 18H42L24 82V40z', 'A')}${f(o(60, 61, 17), 'F')}${f(o(60, 61, 9))}`,
+  coach: `${f('M60 6a30 30 0 0 1 30 30v10H30V36A30 30 0 0 1 60 6zM10 124V92l22-30h56l22 30v32z')}${f('M52 62h16l8 26-16 22-16-22z', 'A')}`,
+  souffle: `${f('M-4 124L38 40l20 34 22-60 44 110z')}${f('M80 14l17 42-10 8-9-9-11 7z', 'A')}${f('M38 40l12 20-8 6-6-5-7 1z', 'A')}`,
+  septieme: `${serie(6, (i) => f(o(14 + i * 18.400, 106, 8)))}${f(o(60, 44, 46), 'A')}${f('M36 22h48v14L64 74H48l18-36H36z')}`,
+  joker: `${f(o(60, 60, 54))}${f('M60 14l11 30 31-3-24 20 14 29-32-16-32 16 14-29-24-20 31 3z', 'A')}`,
+  machine: `${serie(8, (i) => f('M50-6h20v30H50z', 'E', `transform="rotate(${i * 45} 60 60)"`))}${f(o(60, 60, 42))}${f(o(60, 60, 25), 'F')}${f(o(60, 60, 15), 'A')}`,
+  foudre: `${f('M70-6L18 66h28l-12 60 68-80H68L92-6z', 'A')}${f('M8 8l22 14-8 12zM112 108l-24-10 10-12zM100 8l12 10-14 6zM14 108l4-16 10 10z')}`,
+  boa: `${l('M14 124V92q0-22 24-22h44q22 0 22-22t-22-22H30', 20)}${f('M36 8L6 26l30 18z', 'A')}`,
+  jackpot: `${serie(3, (i) => f(`M${3 + i * 40} 26h34v68H${3 + i * 40}z`, i === 1 ? 'A' : 'E'))}${serie(3, (i) => f('M-11-18h22v8L4 18H-7l9-26h-13z', 'F', `transform="translate(${20 + i * 40} 60)"`))}${f('M-4 8h128v8H-4zM-4 104h128v8H-4z')}`,
+  huitieme: `${serie(8, (i) => f(`M60 60L${rayon(-Math.PI * 0.625 + i * Math.PI / 4, 62).map((x) => x.toFixed(1)).join(' ')}L${rayon(-Math.PI * 0.375 + i * Math.PI / 4, 62).map((x) => x.toFixed(1)).join(' ')}z`, i % 2 ? 'A' : 'E'))}${l(o(60, 60, 30), 7, 'F')}`,
+  roi: `${f('M6 100V28l28 28L60 12l26 44 28-28v72z')}${f('M6 106h108v10H6z', 'A')}${f(o(60, 74, 13), 'A')}`,
+  // Le cadre ne suffit plus.
+  limite: `${l('M22 124V40h76v84', 12)}${f('M60-8l38 44H76v70H44V36H22z', 'A')}`,
+  legende: `${serie(12, (i) => f('M56-20h8l4 48h-16z', i % 3 ? 'E' : 'A', `transform="rotate(${i * 30} 60 60)"`))}${f(o(60, 60, 28))}${f(o(60, 60, 14), 'A')}`,
+  immortel: `${f('M38 60a22 22 0 1 1-44 0 22 22 0 0 1 44 0z', 'F')}${l('M60 60L40 40H20L4 52v16l16 12h20l40-40h20l16 12v16l-16 12H80z', 15)}${f(o(60, 60, 11), 'A')}`,
 };
 
-/** La couleur de chaque carte : celle de la statistique qu'elle touche, ou la plus proche de son sujet. */
-const TEINTES: Record<string, number> = {
-  lourde: 0, tibias: 1, genoux: 2, double: 3, etau: 4, appuis: 5, cou: 6, poumons: 7,
-  paires: 5, brelans: 6, agent: 3, rabais: 1, relance: 5, carres: 6, varie: 4, debut: 0, fin: 7, blesse: 1,
-  chasseur: 0, serrure: 4, jambes: 1, contre: 5, colle: 3, recup: 7, finition: 0,
-};
-const NOIR = '#0D0B0B', BLANC = '#E9E6E1';
-export const teinte = (id: string, rarete: 0 | 1 | 2): string => (rarete === 2 ? '#F0B220' : COULEURS[TEINTES[id] ?? 0]);
-/** Commune : la couleur à plein, dessin noir. Rare : l'inverse, la couleur sort du noir. Légendaire : tout en or. */
-export function affiche(id: string, rarete: 0 | 1 | 2): string {
-  const k = teinte(id, rarete), [papier, encre, accent] = rarete === 1 ? [NOIR, k, BLANC] : [k, NOIR, BLANC];
-  return `<svg class="affiche" viewBox="0 0 120 120" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><path d="M0 0h120v120H0z" fill="${papier}"/>${(AFFICHES[id] ?? '').replaceAll('"E"', `"${encre}"`).replaceAll('"A"', `"${accent}"`).replaceAll('"F"', `"${papier}"`).replaceAll('currentColor', encre)}</svg>`;
+const NOIR = '#0D0B0B', BLANC = '#F6F3EE';
+/** Le papier a la couleur de la rareté, le dessin est noir, l'accent blanc. Une seule règle, du gris commun au mythique. */
+export function affiche(id: string, rarete: Rarete): string {
+  const papier = RARETES[rarete].couleur;
+  return `<svg class="affiche" viewBox="0 0 120 120" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><path d="M0 0h120v120H0z" fill="${papier}"/>${(AFFICHES[id] ?? '').replaceAll('"E"', `"${NOIR}"`).replaceAll('"A"', `"${BLANC}"`).replaceAll('"F"', `"${papier}"`).replaceAll('currentColor', NOIR)}</svg>`;
 }
