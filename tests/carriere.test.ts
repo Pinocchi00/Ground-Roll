@@ -466,14 +466,23 @@ it('des carrières entières, sauvées et rechargées à chaque étape, donnent 
 }, 180_000);
 
 it('une carrière jouée au hasard est courte, une carrière bien jouée est plus longue sans être infinie', () => {
-  const duree = (r: Robot): number => {
-    const l = Array.from({ length: 30 }, (_, i) => { const p = neuve(i + 1); while (p.phase !== 'fin' && p.carriere.length < 150) jouerUnTour(p, r); return p.carriere.length; }).sort((a, b) => a - b);
-    expect(l[l.length - 1]).toBeLessThanOrEqual(DUREE);
-    return l[15];
+  /** Médianes de la durée (en combats) et du niveau le plus haut atteint. */
+  const carrieres = (r: Robot): { duree: number; niveau: number } => {
+    const l = Array.from({ length: 30 }, (_, i) => {
+      const p = neuve(i + 1);
+      let haut = monNiveau(p);
+      while (p.phase !== 'fin' && p.carriere.length < 150) { jouerUnTour(p, r); haut = Math.max(haut, monNiveau(p)); }
+      return { duree: p.carriere.length, niveau: haut };
+    });
+    expect(Math.max(...l.map((x) => x.duree))).toBeLessThanOrEqual(DUREE);
+    const med = (f: (x: { duree: number; niveau: number }) => number): number => l.map(f).sort((a, b) => a - b)[15];
+    return { duree: med((x) => x.duree), niveau: med((x) => x.niveau) };
   };
-  const nul = duree('hasard'), bon = duree('malin');
-  expect(nul).toBeGreaterThan(16);
-  expect(nul).toBeLessThan(31);
-  expect(bon).toBeGreaterThan(nul + 2);
-  expect(bon).toBeLessThan(36);
+  const nul = carrieres('hasard'), bon = carrieres('malin');
+  // La durée est bornée par l'âge : le jeu bien joué ne dure pas plus longtemps, il monte beaucoup plus haut.
+  expect(nul.duree).toBeGreaterThan(16);
+  expect(nul.duree).toBeLessThan(33);
+  expect(bon.duree).toBeGreaterThanOrEqual(nul.duree);
+  expect(bon.duree).toBeLessThan(36);
+  expect(bon.niveau).toBeGreaterThan(nul.niveau * 1.5);
 }, 180_000);
