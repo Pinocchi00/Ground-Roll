@@ -22,7 +22,7 @@ const ONGLETS: readonly [Onglet, string][] = [['combat', 'Combat'], ['salle', 'S
 /** Combien de chances, en un mot que l'on comprend sans calculer. */
 export const cote = (c: number): [string, string] => (c >= 0.62 ? ['Favori', 'v'] : c >= 0.42 ? ['Serré', ''] : ['Outsider', 'd']);
 /** Ce qu'on voit sur chaque pack : une enseigne pour les familles, une icône pour les autres. */
-const SCEAUX: Record<string, number | Icone> = { club: 'salle', pro: 'combat', champion: 'ceinture', frappe: 0, sol: 4, physique: 6, camp: 'de', affaires: 'piece', mystere: 'mystere', mythe: 'flamme' };
+const SCEAUX: Record<string, number | Icone> = { club: 'salle', pro: 'combat', champion: 'ceinture', frappe: 0, sol: 4, physique: 6, camp: 'de', affaires: 'piece', mystere: 'mystere', mythe: 'flamme', pantheon: 'ceinture' };
 export const ENJEUX = { normal: '', titre: 'Ceinture', defense: 'Défense', principal: 'Combat principal', revanche: 'Revanche' } as const;
 
 export function ecranHub(p: Partie, sauver: () => void, jouer: () => void): void {
@@ -255,7 +255,9 @@ export function ecranHub(p: Partie, sauver: () => void, jouer: () => void): void
       if (i === choix) return;
       choix = i;
       $$('.adv', corps).forEach((x, k) => { x.classList.toggle('on', k === i); x.setAttribute('aria-pressed', String(k === i)); });
-      rebond(el, 1.05);
+      rebond(el, 1.06);
+      claquer($('.adv-c b', el), 1.45);
+      vibrer(12);
       comparer();
     } else if (a === 'partir') { choisirAdversaire(p, choix); sauver(); jouer(); }
     else if (a === 'classement') voirClassement();

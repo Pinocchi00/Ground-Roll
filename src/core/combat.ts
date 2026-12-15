@@ -1,5 +1,5 @@
 import { CARDIO, CLINCH, ESQUIVE, JAMBES, LUTTE, MENTON, moyenne, POINGS, SOL, type Stats } from './donnees.ts';
-import { COMBO, ROC_MAX, VIES_IMMORTEL, type Cle, type Effets } from './cartes.ts';
+import { CHAINE_MAX, COMBO, ECHO_MAX, ROC_MAX, VIES_IMMORTEL, type Cle, type Effets } from './cartes.ts';
 import { choisir, entier, entre, tirer, tirerPoids, type Hasard } from './rng.ts';
 
 /** Un côté du combat : 0 toi, 1 l'adversaire. */
@@ -24,6 +24,8 @@ export type Fait = Base & (
   | { t: 'releve'; q: Cote }
   | { t: 'soumission'; q: Cote; nom: string; serre: number; ok: boolean }
   | { t: 'miracle'; q: Cote }
+  /** Une carte se déclenche, `x` fois : l'écran la fait sauter. Rien n'est dit, rien n'est compté ici. */
+  | { t: 'carte'; q: Cote; cle: Cle; x: number }
   | { t: 'cloche'; n: number; points: [number, number] }
   | { t: 'fin'; q: Cote; methode: Methode; detail: string; n: number }
 );
@@ -69,7 +71,7 @@ export function combattre(h: Hasard, a: Combattant, b: Combattant, rounds: numbe
   const vie: [number, number] = [100, 100], souffle: [number, number] = [1, 1], usure = [0, 0], dernier = [-1, -1], lecture = [0, 0];
   const miracles = C.map((c) => c.effets.miracle > 0), immortels = C.map((c) => (c.effets.vies ? VIES_IMMORTEL : 0)), eclair = [true, true];
   // Ce que les cartes retiennent d'un moment à l'autre.
-  const poings = [0, 0], charge = [false, false], rage = [0, 0], foudre = [true, true], rates = [0, 0], gardes = [0, 0];
+  const poings = [0, 0], charge = [false, false], rage = [0, 0], foudre = [true, true], rates = [0, 0], gardes = [0, 0], declenchees = [0, 0];
   const gout = C.map(({ effets: e }) => VOIES.map((l) => 1 + GOUT * Math.min(4, l.filter((c) => e[c]).length)));
   const chiffres = [0, 1].map(() => ({ lances: 0, touches: 0, knockdowns: 0, tentees: 0, amenees: 0, soumissions: 0, controle: 0 })) as [Chiffres, Chiffres];
   const faits: Fait[] = [], juges: [number, number][][] = [];
@@ -80,7 +82,7 @@ export function combattre(h: Hasard, a: Combattant, b: Combattant, rounds: numbe
   /** Valeur d'une statistique à cet instant : les cartes, l'élan du round, puis la fatigue. */
   const st = (q: Cote, i: number): number => {
     const e = C[q].effets;
-    const elan = e.tout + rage[q] + (round === 1 ? e.debut : 0) + (round === rounds ? e.fin : 0) + (vie[q] < 50 ? e.blesse : 0);
+    const elan = e.tout + rage[q] + e.chaine * Math.min(CHAINE_MAX, declenchees[q]) + (round === 1 ? e.debut : 0) + (round === rounds ? e.fin : 0) + (vie[q] < 50 ? e.blesse : 0);
     // La racine resserre les écarts : dix pour cent de niveau en plus donnent l'avantage, pas la victoire.
     return Math.sqrt(S[q][i] * (1 + elan)) * (i === MENTON ? 1 : 0.6 + 0.4 * souffle[q]) * (i === ESQUIVE ? 1 - 0.8 * usure[q] : 1) * (i <= SOL ? 1 - 0.03 * lecture[q] : 1);
   };
@@ -88,10 +90,12 @@ export function combattre(h: Hasard, a: Combattant, b: Combattant, rounds: numbe
   const dire = (f: Sans<Fait>): void => {
     if (noter) faits.push({ ...f, sec: Math.round(sec), vie: [Math.max(0, vie[0]) / 100, Math.max(0, vie[1]) / 100], souffle: [souffle[0], souffle[1]] } as Fait);
   };
-  /** « La machine » : une carte qui fait mal ou qui soigne agit parfois deux fois. */
-  const fois = (q: Cote): number => (C[q].effets.echo && tirer(h) < C[q].effets.echo ? 2 : 1);
-  const soigner = (q: Cote, n: number): void => { const x = n * fois(q); vie[q] = Math.min(100, vie[q] + x); souffle[q] = Math.min(1, souffle[q] + x / 130); };
-  const blesser = (q: Cote, n: number): void => { const x = n * fois(q); vie[autre(q)] -= x; marque[q] += x; };
+  /** Une carte se déclenche : on la montre, et la réaction en chaîne la compte. */
+  const declencher = (q: Cote, cle: Cle, x = 1): void => { declenchees[q] += 1; dire({ t: 'carte', q, cle, x }); };
+  /** « La machine » : une carte qui fait mal ou qui soigne agit parfois une fois de plus, et encore. */
+  const fois = (q: Cote): number => { let x = 1; if (C[q].effets.echo) while (x < ECHO_MAX && tirer(h) < C[q].effets.echo) x++; return x; };
+  const soigner = (q: Cote, n: number, cle: Cle): void => { const k = fois(q), x = n * k; vie[q] = Math.min(100, vie[q] + x); souffle[q] = Math.min(1, souffle[q] + x / 130); declencher(q, cle, k); };
+  const blesser = (q: Cote, n: number, cle: Cle): void => { const k = fois(q), x = n * k; vie[autre(q)] -= x; marque[q] += x; declencher(q, cle, k); };
   const fatiguer = (q: Cote, n: number): void => {
     const c = st(q, CARDIO), d = st(autre(q), CARDIO);
     souffle[q] = borne(souffle[q] - 1.8 * n * (2 * d / (c + d)) ** 1.5 * (1 - Math.min(0.7, C[q].effets.souffle)) * (round > 1 ? 1 + C[autre(q)].effets.altitude : 1), 0, 1);
@@ -107,13 +111,14 @@ export function combattre(h: Hasard, a: Combattant, b: Combattant, rounds: numbe
       const m = C[q].effets.miracle;
       vie[q] = Math.max(vie[q], m);
       souffle[q] = Math.max(souffle[q], m / 100);
+      rage[q] += m / 400;
       pos = 'debout';
       dire({ t: 'miracle', q });
       return false;
     }
     if (immortels[q] > 0) {
       immortels[q]--;
-      vie[q] = Math.max(vie[q], 30);
+      vie[q] = Math.max(vie[q], 45);
       rage[q] += C[q].effets.vies;
       pos = 'debout';
       dire({ t: 'miracle', q });
@@ -138,41 +143,41 @@ export function combattre(h: Hasard, a: Combattant, b: Combattant, rounds: numbe
     chiffres[q].lances += lances;
     chiffres[q].touches += touches;
     if (!touches) {
-      if (genre === 'jambes' && e.tibias) blesser(q, e.tibias);
-      if (pos === 'debout') { const x = C[d].effets; if (x.esquive) soigner(d, x.esquive); if (x.pivot) charge[d] = true; }
+      if (genre === 'jambes' && e.tibias) blesser(q, e.tibias, 'tibias');
+      if (pos === 'debout') { const x = C[d].effets; if (x.esquive) soigner(d, x.esquive, 'esquive'); if (x.pivot) { charge[d] = true; declencher(d, 'pivot'); } }
       dire({ t: 'coup', q, nom, pos, lances, touches, fort: false });
       if (vie[d] <= 0) { if (tombe(d)) finir(q, 'TKO', nom); return; }
-      if (!contre && pos === 'debout' && tirer(h) < C[d].effets.contre) frapper(d, 'poings', true);
+      if (!contre && pos === 'debout' && tirer(h) < C[d].effets.contre) { declencher(d, 'contre'); frapper(d, 'poings', true); }
       return;
     }
     const menton = st(d, MENTON), rapport = force / menton;
     let degats = 0;
     for (let i = 0; i < touches; i++) degats += entre(h, 0.6, 1.4);
-    degats *= DEGATS[genre] * (haut ? 2.6 : 1) * rapport ** 1.3 * (1 - Math.min(0.6, C[d].effets.mur)) * (genre === 'sol' ? 1 + e.marteau : genre === 'cage' ? 1 + e.coudes : 1);
+    degats *= DEGATS[genre] * (haut ? 2.6 : 1) * rapport ** 1.3 * (1 - Math.min(0.75, C[d].effets.mur)) * (genre === 'sol' ? 1 + e.marteau : genre === 'cage' ? 1 + e.coudes : 1);
     if (charge[q]) { charge[q] = false; degats *= 1 + e.pivot; }
     const fort = degats > FORT;
     // Ses coups forts : la garde en efface, le cou en amortit, le roc s'en nourrit.
     if (fort) {
       const x = C[d].effets;
-      if (gardes[d] < x.garde) { gardes[d]++; degats = 0; }
+      if (gardes[d] < x.garde) { gardes[d]++; degats = 0; declencher(d, 'garde'); }
       else if (x.cou) degats *= 1 - x.cou;
-      if (degats && x.roc && rage[d] < ROC_MAX * x.roc - 1e-9) rage[d] += x.roc;
+      if (degats && x.roc && rage[d] < ROC_MAX * x.roc - 1e-9) { rage[d] += x.roc; declencher(d, 'roc'); }
     }
     if (genre === 'cage' && e.corps) souffle[d] = Math.max(0, souffle[d] - e.corps);
     const avant = vie[d], avantUsure = usure[d];
     vie[d] -= degats;
     marque[q] += degats;
-    if (genre === 'poings' && e.lourde) { const n = Math.floor((poings[q] + touches) / COMBO) - Math.floor(poings[q] / COMBO); if (n) blesser(q, n * e.lourde); }
+    if (genre === 'poings' && e.lourde) { const n = Math.floor((poings[q] + touches) / COMBO) - Math.floor(poings[q] / COMBO); if (n) blesser(q, n * e.lourde, 'lourde'); }
     if (genre === 'poings') poings[q] += touches;
     const eclat = genre === 'poings' && fort && degats > 0 && e.foudre > 0 && foudre[q];
-    if (eclat) { foudre[q] = false; blesser(q, e.foudre); }
+    if (eclat) { foudre[q] = false; blesser(q, e.foudre, 'foudre'); }
     if (genre === 'jambes') usure[d] = Math.min(0.5, usure[d] + touches * 0.03 * Math.min(1.8, rapport) * (1 + e.jambes));
     const pKo = { poings: 0.024, jambes: 0.006, cage: 0.012, sol: 0.004 }[genre] * touches * (haut ? 20 : 1) * rapport ** 2.6 * (1 + e.knockdown) * (1 + 1.3 * (1 - Math.max(0, avant) / 100));
     const ko = eclat || (degats > 0 && tirer(h) < Math.min(0.4, pKo));
     dire({ t: 'coup', q, nom, pos, lances, touches, fort: ko || degats > FORT });
     if (Math.floor(usure[d] / LACHE) > Math.floor(avantUsure / LACHE) && !ko && vie[d] > 0) {
       if (avantUsure < LACHE) dire({ t: 'ralenti', q: d });
-      if (e.faucheur && pos === 'debout') { blesser(q, e.faucheur); pos = 'sol'; dessus = q; prise = false; dire({ t: 'fauche', q }); }
+      if (e.faucheur && pos === 'debout') { blesser(q, e.faucheur, 'faucheur'); pos = 'sol'; dessus = q; prise = false; dire({ t: 'fauche', q }); }
     }
     if (ko) {
       vie[d] -= 10;
@@ -191,7 +196,7 @@ export function combattre(h: Hasard, a: Combattant, b: Combattant, rounds: numbe
       }
     }
     if (vie[d] <= 0) { if (tombe(d)) finir(q, 'TKO', nom); return; }
-    if (genre === 'poings' && pos === 'debout' && touches >= 2 && e.unedeux && suite < 2 && tirer(h) < e.unedeux) frapper(q, 'poings', true, suite + 1);
+    if (genre === 'poings' && pos === 'debout' && touches >= 2 && e.unedeux && suite < 2 && tirer(h) < e.unedeux) { declencher(q, 'unedeux'); frapper(q, 'poings', true, suite + 1); }
   }
 
   function amener(q: Cote, bonus: number, encore = 2): void {
@@ -202,16 +207,16 @@ export function combattre(h: Hasard, a: Combattant, b: Combattant, rounds: numbe
     chiffres[q].tentees += 1;
     const ok = premiere || tirer(h) < borne((0.46 + bonus + 1.4 * ecart(st(q, LUTTE), 0.85 * st(d, LUTTE) + 0.15 * st(d, ESQUIVE))) * (1 - Math.min(0.85, C[d].effets.defense)), 0.05, 0.9);
     if (ok) { pos = 'sol'; dessus = q; prise = false; marque[q] += 4; chiffres[q].amenees += 1; fatiguer(d, 0.02); }
-    if (ok && premiere) blesser(q, e.eclair);
-    if (ok && e.slam) blesser(q, e.slam);
+    if (ok && premiere) blesser(q, e.eclair, 'eclair');
+    if (ok && e.slam) blesser(q, e.slam, 'slam');
     dire({ t: 'amenee', q, ok });
     if (vie[d] <= 0) { if (tombe(d)) finir(q, 'TKO', 'Projection'); return; }
-    if (!ok && encore && e.bulldozer && tirer(h) < e.bulldozer) amener(q, bonus, encore - 1);
+    if (!ok && encore && e.bulldozer && tirer(h) < e.bulldozer) { declencher(q, 'bulldozer'); amener(q, bonus, encore - 1); }
   }
 
   /** Une seule tentative par passage au sol ; ratée, elle ouvre souvent la sortie. */
   function soumettre(q: Cote, suite = 0): void {
-    const d = autre(q), e = C[q].effets, court = souffle[d] < ESSOUFFLE;
+    const d = autre(q), e = C[q].effets, court = souffle[d] < ESSOUFFLE + 0.08 * e.apnee;
     prise = true;
     if (!suite) fatiguer(q, 0.035);
     const p = Math.min(0.75, 0.25 * Math.exp(3 * ecart(st(q, SOL), 0.75 * st(d, SOL) + 0.25 * st(d, LUTTE))) * (1 + e.serrure * rates[q]) * (court ? 1 + e.apnee : 1) * (1 + 0.9 * (1 - Math.max(0, vie[d]) / 100)) * (1 + 0.5 * (1 - souffle[d])));
@@ -219,14 +224,14 @@ export function combattre(h: Hasard, a: Combattant, b: Combattant, rounds: numbe
     marque[q] += 1.5;
     chiffres[q].soumissions += 1;
     // L'étau fait mal dès que la prise cède, sans finir un combat à lui seul.
-    if (!ok && e.etau && vie[d] > 1) { blesser(q, Math.min(e.etau, vie[d] - 1)); vie[d] = Math.max(1, vie[d]); }
+    if (!ok && e.etau && vie[d] > 1) { blesser(q, Math.min(e.etau, vie[d] - 1), 'etau'); vie[d] = Math.max(1, vie[d]); }
     // « serre » ne sert qu'à l'image : jusqu'où la prise se referme avant de céder ou de faire taper.
     dire({ t: 'soumission', q, nom, serre: ok ? 1 : Math.min(0.93, 0.45 + entre(h, 0, 0.5)), ok });
     if (ok) { if (tombe(d)) finir(q, 'Soumission', nom); return; }
     rates[q]++;
     // Le serrurier ne lâche pas : tant qu'il tient l'autre au sol, il peut recommencer.
     if (e.serrure) prise = false;
-    if (suite < 2 && e.boa && tirer(h) < e.boa) { soumettre(q, suite + 1); return; }
+    if (suite < 3 && e.boa && tirer(h) < e.boa) { declencher(q, 'boa'); soumettre(q, suite + 1); return; }
     if (!e.serrure && tirer(h) < 0.5) { pos = 'debout'; dire({ t: 'releve', q: d }); }
   }
 
@@ -248,7 +253,7 @@ export function combattre(h: Hasard, a: Combattant, b: Combattant, rounds: numbe
       else {
         const ok = tirer(h) < borne(0.55 + 1.2 * ecart(st(q, CLINCH), 0.7 * st(d, CLINCH) + 0.3 * st(d, ESQUIVE)), 0.1, 0.92);
         fatiguer(q, 0.015);
-        if (ok) { pos = 'cage'; dessus = q; marque[q] += 1; if (C[q].effets.genou) blesser(q, C[q].effets.genou); }
+        if (ok) { pos = 'cage'; dessus = q; marque[q] += 1; if (C[q].effets.genou) blesser(q, C[q].effets.genou, 'genou'); }
         dire({ t: 'cage', q, ok });
         if (vie[d] <= 0 && tombe(d)) finir(q, 'TKO', 'Genou');
       }
@@ -278,6 +283,7 @@ export function combattre(h: Hasard, a: Combattant, b: Combattant, rounds: numbe
     sec = 0;
     marque = [0, 0];
     gardes.fill(0);
+    foudre.fill(true);
     dire({ t: 'round', n: round });
     for (let i = 0; i < TEMPS_PAR_ROUND && !fini; i++) {
       sec = ((i + entre(h, 0.2, 0.9)) / TEMPS_PAR_ROUND) * ROUND_SEC;
@@ -305,8 +311,8 @@ export function combattre(h: Hasard, a: Combattant, b: Combattant, rounds: numbe
       const e = C[q].effets;
       souffle[q] = Math.min(1, souffle[q] + 0.16);
       vie[q] = Math.min(100, vie[q] + 4);
-      if (e.glace) soigner(q, e.glace);
-      if (e.soin && pour0 === !q) soigner(q, e.soin);
+      if (e.glace) soigner(q, e.glace, 'glace');
+      if (e.soin && pour0 === !q) soigner(q, e.soin, 'soin');
       usure[q] *= 0.85;
     }
   }

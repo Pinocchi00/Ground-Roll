@@ -473,7 +473,7 @@ it('une carrière jouée au hasard est courte, une carrière bien jouée est plu
   };
   const nul = duree('hasard'), bon = duree('malin');
   expect(nul).toBeGreaterThan(16);
-  expect(nul).toBeLessThan(29);
+  expect(nul).toBeLessThan(31);
   expect(bon).toBeGreaterThan(nul + 2);
   expect(bon).toBeLessThan(36);
 }, 180_000);

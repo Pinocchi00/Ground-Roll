@@ -145,6 +145,7 @@ export function sonDuFait(f: Fait): Son | null {
     case 'sortie': case 'releve': return 'releve';
     case 'soumission': return 'soumission';
     case 'miracle': return 'miracle';
+    case 'carte': return 'jeton';
     case 'cloche': return 'cloche';
     case 'fin': return f.methode === 'KO' || f.methode === 'TKO' ? 'knockdown' : 'cloche';
   }

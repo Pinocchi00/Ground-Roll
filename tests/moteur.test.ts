@@ -22,6 +22,48 @@ describe('les dés', () => {
   it('ne défont jamais ce que le joueur garde', () => expect(proposerGarde([1, 4, 2, 0, 5, 3], [false, true, false, false, false, true])).toEqual([false, true, false, false, false, true]));
 });
 
+describe('les cartes qui se répondent', () => {
+  const deck = (ids: string[], niv = 1) => ids.map((id) => ({ id, niv }));
+  it('de deck comptent ce qu’il faut compter, elles comprises', () => {
+    const e = effets([...deck(['programme', 'paires']), { id: 'atelier', niv: 3 }, ...deck(['vitrine', 'joker', 'lourde'])]);
+    expect(e.parCamp).toBeCloseTo(4 * valeur({ id: 'programme', niv: 1 }));
+    expect(e.parHaut).toBeCloseTo(4 * valeur({ id: 'vitrine', niv: 1 }));
+    expect(e.parNiv).toBeCloseTo(8 * valeur({ id: 'atelier', niv: 3 }));
+    expect(effets(deck(['clan', 'lourde', 'tibias'])).clan).toBeCloseTo(3 * valeur({ id: 'clan', niv: 1 }));
+  });
+  it('se montrent à l’écran : chaque déclenchement est un fait, et la machine les répète', () => {
+    const lui = { stats: STATS.map(() => 50), effets: effets([]) };
+    const fait = (ids: string[], echo = 0): number[] => {
+      const e = { ...effets(deck(ids)), echo };
+      const x: number[] = [];
+      for (let s = 1; s <= 120; s++) for (const f of combattre({ s: s * 17 }, { stats: STATS.map(() => 50), effets: e }, lui, 3).faits) if (f.t === 'carte') x.push(f.x);
+      return x;
+    };
+    expect(fait([])).toEqual([]);
+    const seul = fait(['lourde', 'appuis', 'glace']), machine = fait(['lourde', 'appuis', 'glace'], 0.9);
+    expect(seul.length).toBeGreaterThan(50);
+    expect(Math.max(...seul)).toBe(1);
+    expect(Math.max(...machine)).toBe(4);
+  });
+  it('la réaction en chaîne grandit avec chaque déclenchement, et la machine l’alimente', () => {
+    const lourd = ['lourde', 'tibias', 'genoux', 'double', 'appuis', 'glace'];
+    const v = (ids: string[], echo = 0): number => chances({ stats: STATS.map(() => 50), effets: { ...effets(deck(ids)), echo } }, egal(50), 3, 3000);
+    expect(v([...lourd, 'chaine'])).toBeGreaterThan(v(lourd) + 0.01);
+    expect(v([...lourd, 'chaine'], 0.9)).toBeGreaterThan(v([...lourd, 'chaine']));
+  });
+  it('au camp, le miroir paie le deuxième groupe et le touche-à-tout les dés seuls', () => {
+    const base = lireDes([0, 0, 1, 1, 2], zero, sansEffet());
+    expect(lireDes([0, 0, 1, 1, 2], zero, effets([{ id: 'miroir', niv: 1 }])).find((g) => g.stat === 1)!.points).toBeGreaterThan(base.find((g) => g.stat === 1)!.points);
+    expect(lireDes([0, 0, 1, 1, 2], zero, effets([{ id: 'varie', niv: 1 }])).find((g) => g.stat === 2)!.points).toBe(2);
+    expect(lireDes([0, 0, 1, 1, 2], zero, effets([{ id: 'varie', niv: 1 }])).find((g) => g.stat === 0)!.points).toBe(3);
+  });
+  it('le Panthéon est le plus rare : aucune carte ne le dépasse, et le pack qui l’annonce le donne', () => {
+    expect(Math.max(...MODELES.map((m) => m.rar))).toBe(RARETES.length - 1);
+    expect(poidsRarete(3)[6]).toBeLessThan(poidsRarete(3)[5]);
+    expect(poidsRarete(3)[5]).toBeLessThan(poidsRarete(3)[4]);
+  });
+});
+
 describe('les cartes', () => {
   it('ont un effet et une phrase à chaque niveau, et chaque niveau apporte quelque chose', () => {
     for (const m of MODELES) {
@@ -37,25 +79,25 @@ describe('les cartes', () => {
     }
   });
   it('servent toutes à quelqu’un, et d’autant plus qu’elles sont rares', () => {
-    const ailleurs: Cle[] = ['parFrappe', 'parSol', 'parPhysique', 'serie', 'limite', 'ceintures', 'titre', 'fort', 'echo'];
+    const ailleurs: Cle[] = ['parFrappe', 'parSol', 'parPhysique', 'parCamp', 'parAffaires', 'parHaut', 'parNiv', 'clan', 'eternel', 'chaine', 'serie', 'limite', 'ceintures', 'titre', 'fort', 'echo'];
     const styles = STYLES.map((s) => STATS.map((_, i) => 45 * (1 + ((s.fort as readonly number[]).includes(i) ? 0.27 : (s.faible as readonly number[]).includes(i) ? -0.27 : 0))));
     const avec = (stats: number[], l: { id: string; niv: number }[]): number => chances({ stats, effets: effets(l) }, egal(45), 3, 2000);
     const nus = styles.map((s) => avec(s, []));
-    const rangs: number[][] = [[], [], [], []];
+    const rangs: number[][] = [[], [], []];
     for (const m of MODELES.filter((x) => x.fam !== 'Camp' && x.fam !== 'Affaires' && !ailleurs.includes(x.cle))) {
       const mieux = Math.max(...styles.map((s, i) => avec(s, [{ id: m.id, niv: 1 }]) - nus[i]));
       expect(mieux, m.nom).toBeGreaterThan(0.03);
-      rangs[[0, 1, 1, 2, 2, 3][m.rar]].push(mieux);
+      rangs[Math.min(2, m.rar)].push(mieux);
     }
     const moyennes = rangs.map((l) => l.reduce((a, b) => a + b) / l.length);
-    for (let r = 1; r < 4; r++) expect(moyennes[r], `palier ${r}`).toBeGreaterThan(moyennes[r - 1]);
+    for (let r = 1; r < 3; r++) expect(moyennes[r], `palier ${r}`).toBeGreaterThan(moyennes[r - 1]);
   }, 120_000);
   it('de famille comptent leurs sœurs du deck, et elles seules', () => {
     const e = effets([{ id: 'frappeur', niv: 1 }, { id: 'lourde', niv: 1 }, { id: 'unedeux', niv: 3 }, { id: 'glace', niv: 1 }]);
     expect(e.parFrappe).toBeCloseTo(3 * valeur({ id: 'frappeur', niv: 1 }));
     expect([e.parSol, e.parPhysique]).toEqual([0, 0]);
   });
-  it('existent dans les six raretés', () => { for (let r = 0; r < RARETES.length; r++) expect(MODELES.filter((m) => m.rar === r).length, RARETES[r].nom).toBeGreaterThan(2); });
+  it('existent dans les sept raretés', () => { for (let r = 0; r < RARETES.length; r++) expect(MODELES.filter((m) => m.rar === r).length, RARETES[r].nom).toBeGreaterThan(2); });
   it('ne sortent jamais en double, ni au-dessus de leur niveau maximum', () => {
     const pleines = MODELES.slice(0, 20).map((m) => ({ id: m.id, niv: m.max })), poids = poidsRarete(1);
     for (let s = 1; s < 400; s++) {

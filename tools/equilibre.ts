@@ -1,9 +1,9 @@
 /** Équilibre du moteur : que valent le niveau, chaque statistique, chaque style, chaque carte ? node tools/equilibre.ts [combats] [niveau] */
 import { chances, combattre, type Combattant } from '../src/core/combat.ts';
-import { effets, MODELES, RARETES, valeur, type Carte } from '../src/core/cartes.ts';
+import { bonusDeck, effets, MODELES, RARETES, valeur, type Carte } from '../src/core/cartes.ts';
 import { STATS, STYLES } from '../src/core/donnees.ts';
 const N = Number(process.argv[2] ?? 2000), base = Number(process.argv[3] ?? 45);
-const c = (stats: number[], l: Carte[] = []): Combattant => { const e = effets(l); e.tout = e.parFrappe + e.parSol + e.parPhysique; return { stats, effets: e }; };
+const c = (stats: number[], l: Carte[] = []): Combattant => { const e = effets(l); e.tout = bonusDeck(e); return { stats, effets: e }; };
 const plat = STATS.map(() => base), p = (x: number): string => `${(100 * x).toFixed(0)} %`.padStart(6);
 {
   const n = { ko: 0, tko: 0, sou: 0, dec: 0, faits: 0, t: 0, l: 0, kd: 0, am: 0, te: 0, so: 0, ctl: 0, r1: 0 }, h = { s: 7 };
@@ -23,7 +23,7 @@ const sty = (k: number): number[] => plat.map((x, i) => x * (1 + ((STYLES[k].for
 console.log('styles entre eux :', STYLES.map((s, i) => `${s.nom}${p(STYLES.reduce((t, _, j) => t + (i === j ? 0 : chances(c(sty(i)), c(sty(j)), 3, N / 4)), 0) / 7)}`).join('  '));
 // Ce que vaut une carte, en points de niveau : on lit sur la pente du niveau ce que sa victoire en plus représente.
 const pente = (chances(c(plat.map((x) => x * 1.1)), c(plat), 3, 20000) - chances(c(plat.map((x) => x / 1.1)), c(plat), 3, 20000)) / 0.2;
-const hors = new Set<string>(['parFrappe', 'parSol', 'parPhysique', 'serie', 'limite', 'ceintures', 'titre', 'fort']);
+const hors = new Set<string>(['parFrappe', 'parSol', 'parPhysique', 'parCamp', 'parAffaires', 'parHaut', 'parNiv', 'clan', 'eternel', 'chaine', 'echo', 'serie', 'limite', 'ceintures', 'titre', 'fort']);
 const combat = MODELES.filter((m) => m.fam !== 'Camp' && m.fam !== 'Affaires' && !hors.has(m.cle));
 const vaut = (id: string, niv: number): number => (chances(c(plat, [{ id, niv }]), c(plat), 3, N * 4) - 0.5) / pente;
 console.log('cartes de combat, chances gagnées au niveau 1, puis en % de niveau (niveau 1 / niveau max) :');

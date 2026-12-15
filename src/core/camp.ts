@@ -11,13 +11,12 @@ export interface Gain { stat: number; n: number; points: number }
 export function lireDes(des: readonly number[], coachs: readonly number[], e: Effets, bonusGroupe = 0): Gain[] {
   const n = new Map<number, number>();
   for (const f of des) n.set(f, (n.get(f) ?? 0) + 1);
-  const varie = des.length > 1 && n.size === des.length;
   const brut = (stat: number, k: number): number =>
     points(k) + (coachs[stat] ? (coachs[stat] + e.coach) * POINTS_COACH * (k - 1) : 0) + (k >= 2 ? bonusGroupe : 0)
-      + (k === 2 ? e.paire : 0) + (k === 3 ? e.brelan : 0) + (k >= 4 ? e.carre : 0) + (varie ? e.varie : 0);
-  const gros = [...n].sort((a, b) => b[1] - a[1] || brut(...b) - brut(...a) || a[0] - b[0])[0]?.[0];
+      + (k === 2 ? e.paire : 0) + (k === 3 ? e.brelan : 0) + (k >= 4 ? e.carre : 0) + (k === 1 ? e.varie : 0);
+  const rang = [...n].sort((a, b) => b[1] - a[1] || brut(...b) - brut(...a) || a[0] - b[0]), gros = rang[0]?.[0], second = rang[1]?.[0];
   return [...n].map(([stat, k]) => {
-    const x = stat === gros ? brut(stat, k + e.joker) * (1 + e.gros) : brut(stat, k);
+    const x = stat === gros ? brut(stat, k + e.joker) * (1 + e.gros) : stat === second ? brut(stat, k) * (1 + e.second) : brut(stat, k);
     return { stat, n: k, points: Math.round(x * (1 + e.points)) };
   }).sort((a, b) => b.points - a.points || a.stat - b.stat);
 }

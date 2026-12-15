@@ -35,6 +35,7 @@ export const SUCCES: readonly Succes[] = [
   { id: 'des8', nom: 'Pleine main', texte: 'Lancer huit dés', ok: (p) => nbDes(p) === 8 },
   { id: 'veteran', nom: 'Vétéran', texte: '35 combats dans une carrière', ok: (p) => p.carriere.length >= 35 },
   { id: 'mythique', nom: 'Mythique', texte: 'Avoir une carte mythique', ok: (p) => cartes(p).some((r) => r >= 5) },
+  { id: 'pantheon', nom: 'Panthéon', texte: 'Avoir une carte du Panthéon', ok: (p) => cartes(p).some((r) => r >= 6) },
   { id: 'sommet', nom: 'Le sommet', texte: 'Champion du Fighting Pacific', ok: (p) => p.ceintures.includes(SOMMET) },
   { id: 'regne', nom: 'Le règne', texte: '5 défenses dans une carrière', ok: (p) => p.totaux.defenses >= 5 },
   { id: 'trente', nom: 'Trente victoires', texte: '30 victoires dans une carrière', ok: (p) => victoires(p) >= 30 },

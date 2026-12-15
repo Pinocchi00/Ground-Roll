@@ -46,6 +46,15 @@ const scene = (ciel: string, dessin: string): string => `<g clip-path="url(#scen
 const deDePlus = (t: string, n: number, c: string): string => `${vol(octo(0, -8, 36), c)}${chiffre(t, 0, -8, 50)}${serie(n - 1, (i) => vol(octo((i - (n - 2) / 2) * 16, 39, 7), BLANC, '', 3))}`;
 
 export const AFFICHES: Record<string, string> = {
+  // ---- Nouveautés : les cartes de deck et de synergie
+  manager: `${vol(rect(-46, -12, 92, 56, 7), BOIS)}${vol(rect(-46, -12, 92, 22, 7), '#D79B57', '')}${tube('M-14-12V-26H14V-12', NOIR, 5)}${trait('M-46 10H46', NOIR, 4)}${vol(rect(-9, 4, 18, 14, 3), OR)}${plat('M-3 9h6v4h-6z', NOIR)}${vol(octo(33, -30, 13), '#5ADB88')}${chiffre('€', 33, -30, 19)}${brille(-34, -4, 7)}`,
+  programme: `${vol(rect(-40, -46, 80, 92, 7), BLANC)}${vol(rect(-40, -46, 80, 20, 7), CARDIO, '')}${plat(rect(-26, -50, 14, 10, 2), NOIR)}${plat(rect(12, -50, 14, 10, 2), NOIR)}${serie(8, (i) => vol(octo(-20 + (i % 4) * 13.500, -8 + Math.floor(i / 4) * 22, 6), COULEURS[i], '', 2.500))}${trait('M-26 36H26', PLOMB, 4)}${brille(32, -40, 7)}`,
+  miroir: `${trait('M0-46V46', NOIR, 5)}${trait('M0-46V46', CIEL, 2)}${de(0, -24, -2, 22)}${de(0, 24, -2, 22)}${plat('M-46 36L-30 24-14 36-30 48zM14 36L30 24 46 36 30 48z', CIEL)}${brille(0, -46, 8)}`,
+  vitrine: `${vol(rect(-40, -46, 80, 90, 5), '#3A3231', '')}${plat(rect(-34, -40, 68, 78, 2), '#BFE6FF')}${trait('M-34 0H34', NOIR, 4)}${vol('M-14-34H14V-20Q14-10 0-8Q-14-10-14-20z', OR)}${tube('M-14-30H-24V-22L-14-18M14-30H24V-22L14-18', OR, 3)}${vol(rect(-4, -10, 8, 8, 1), OR, '')}${vol(rect(-14, -4, 28, 6, 2), OR)}${vol(octo(-18, 24, 10), POING)}${vol(octo(2, 24, 10), LUTTE)}${vol(octo(22, 24, 10), CARDIO)}${clair('M-30-38L-14-38-30-6z', 0.5)}`,
+  atelier: `${vol('M-42 6H30L44-8 34 8H22L26 36H-26L-22 8H-34z', PLOMB)}${vol('M-42 6L-34-8H30L44-8 30 6z', ACIER, '')}${tube('M-20-42L-2-14', BOIS, 6)}${vol('M-34-48L-18-52-8-34-24-30z', ACIER)}${brille(8, -22, 9)}${brille(26, -30, 6)}${plat('M-36 42H36', NOIR)}`,
+  chaine: `${[[-26, 10, 0], [0, -6, 0], [26, 10, 0]].map(([x, y]) => `<g transform="translate(${x} ${y})">${tube(octo(0, 0, 17), ACIER, 8)}</g>`).join('')}${vol(eclat(0, -6, 4, 17, 6), OR, '')}${brille(-34, -34, 9)}${brille(38, -28, 7)}`,
+  clan: `${poing(-27, 14, 0.62, JAMBE)}${poing(27, 14, 0.62, LUTTE)}${poing(0, -10, 0.74, POING)}${vol(etoile(0, -42, 10), OR, '', 3)}${brille(-38, -34, 8)}${brille(40, -26, 7)}`,
+  eternel: `${vol(rect(-32, -48, 64, 9, 3), OR)}${vol(rect(-32, 39, 64, 9, 3), OR)}${vol('M-24-39H24V-33Q24-10 5 0Q24 10 24 33V39H-24V33Q-24 10-5 0Q-24-10-24-33z', CIEL, 'c')}${plat('M-16-32H16Q14-18 2-6H-2Q-14-18-16-32z', OR)}${plat('M-20 38L-14 22H14L20 38z', OR)}${trait('M-4 6L4 6', OR, 3)}${brille(-34, 0, 8)}${brille(36, -22, 6)}`,
   // ---- Communes
   lourde: `${vol(eclat(0, 0, 11, 52, 37), OR, '')}${poing(0, -1, 1.02, POING)}`,
   tibias: `${vol(rect(-40, -26, 80, 12, 3), PLOMB)}${vol(rect(-35, 8, 70, 12, 3), PLOMB)}${vol('M-20-46H20L28-34V12L18 34 20 46H-20L-18 34-28 12V-34z', JAMBE, 'c')}${vol('M-6-36H6L9-30V14L0 30-9 14V-30z', BLANC, 'c', 3)}${trait('M-21-28V2', BLANC, 4)}`,
@@ -136,6 +145,7 @@ const CADRES: Record<string, readonly [number, number, number]> = {
   coach: [-2, 4, 1.01], eclair: [0, -9, 0.88], souffle: [0, 0, 1], septieme: [0, 0, 1], joker: [-4, 2, 0.92], mur: [0, 0, 1],
   machine: [-8, 0, 0.82], foudre: [0, 0, 1], boa: [0, -3, 0.89], miracle: [0, 0, 0.93], jackpot: [2, -1, 0.89], huitieme: [0, 0, 1.09],
   roi: [0, -1, 0.85], limite: [-7, 1, 0.96], legende: [0, 8, 0.91], immortel: [0, 0, 1],
+  manager: [0, 0, 0.95], programme: [0, 0, 0.92], miroir: [0, 0, 0.95], vitrine: [0, 0, 0.9], atelier: [0, 4, 0.92], chaine: [0, 0, 0.95], clan: [0, 2, 0.9], eternel: [0, 0, 0.92],
 };
 /** Seize rayons, deux tons : la lumière part du milieu de la carte. */
 const RAYONS = serie(8, (i) => { const r = 170, a = (i * Math.PI) / 4 + Math.PI / 16, b = a + Math.PI / 8; return `M0 0L${(Math.cos(a) * r).toFixed(1)} ${(Math.sin(a) * r).toFixed(1)}L${(Math.cos(b) * r).toFixed(1)} ${(Math.sin(b) * r).toFixed(1)}z`; });

@@ -31,6 +31,7 @@ function raconter(f: Fait, noms: [string, string], total: number): Scene {
     case 'renverse': return { texte: `${a} renverse et passe au-dessus`, duree: 560, grand: { mot: 'Renversé', sous: `${a} est au-dessus`, pour: f.q } };
     case 'releve': return { texte: `${a} se relève`, duree: 260 };
     case 'soumission': return { texte: f.ok ? `${a} serre, ${b} est pris` : `${b} cherche la sortie`, duree: f.ok ? 1350 : 950, grand: { mot: f.nom, sous: `${a} cherche l’abandon`, pour: f.q } };
+    case 'carte': return { texte: '', duree: 0 };
     case 'miracle': return { texte: `${a} tient encore debout`, duree: 1200, grand: { mot: 'Miraculé', sous: `${a} survit`, pour: f.q } };
     case 'cloche': {
       const [x, y] = f.points, q: Cote = x > y ? 0 : 1;
@@ -134,6 +135,14 @@ export async function ecranCombat(p: Partie): Promise<void> {
   salle(true);
   if (reglages.effets) await presenter();
   for (const f of b.resultat.faits) {
+    // Une carte qui se déclenche saute, claque, et le combat reprend : rien d'écrit dans le récit.
+    if (f.t === 'carte') {
+      if (!reglages.effets) continue;
+      arene.carte(f.q, f.cle, f.x);
+      if (!passe) jouerSon('jeton', 0, f.x > 1 ? 0.8 : 0.45);
+      await fil.attendre(f.x > 1 ? 150 : 90);
+      continue;
+    }
     const son = f.t === 'coup' ? null : sonDuFait(f);
     if (son && (!passe || f.t === 'fin')) jouerSon(son);
     if (f.t === 'round') { round = f.n; derniere = 0; tour.textContent = `R${round}`; }

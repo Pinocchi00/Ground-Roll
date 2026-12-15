@@ -1,5 +1,17 @@
 import type { Cote, Fait, Position } from '../core/combat.ts';
+import { MODELES, RARETES, type Cle } from '../core/cartes.ts';
+import { CARDIO, CLINCH, COULEURS, ESQUIVE, JAMBES, LUTTE, MENTON, POINGS, SOL } from '../core/donnees.ts';
 import { reglages } from './reglages.ts';
+
+/**
+ * Les huit côtés de la cage sont les huit statistiques, dans l'ordre de la roue (poings en haut, puis dans le sens des aiguilles d'une montre).
+ * Chaque geste du combat allume son côté, comme une note qui tombe : rien d'écrit, juste de la lumière qui décore et qui répond à ce qui se passe.
+ */
+const LUEUR = 2.6;
+/** Les coups de pied, par leur nom : tout le reste, debout, est un coup de poing. */
+const COUPS_DE_PIED = new Set(['Low kick', 'Middle kick', 'High kick']);
+/** La statistique que sollicite un coup, selon son nom et l'endroit où il tombe. */
+export const statDuCoup = (nom: string, pos: Position): number => (COUPS_DE_PIED.has(nom) ? JAMBES : pos === 'cage' ? CLINCH : pos === 'sol' ? SOL : POINGS);
 
 /**
  * La cage vue du plafond, en pleine lumière, au cœur du tunnel d'octogones à la couleur de l'organisation :
@@ -15,6 +27,7 @@ const hache = (n: number): number => { const x = Math.sin(n * 127.1 + 311.7) * 4
 const rgb = (h: string): [number, number, number] => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)) as [number, number, number];
 const melange = (a: readonly number[], b: readonly number[], t: number): string => `rgb(${a.map((x, i) => Math.round(lerp(x, b[i], Math.max(0, Math.min(1, t))))).join(',')})`;
 
+const PAR_CLE = new Map(MODELES.map((m) => [m.cle, m]));
 export const TUNNEL = new Image();
 TUNNEL.src = /url\(["']?(.*?)["']?\)/s.exec(getComputedStyle(document.documentElement).getPropertyValue('--tunnel'))?.[1] ?? '';
 
@@ -32,6 +45,7 @@ interface Point { x: number; y: number }
 type Genre = 'trait' | 'eclat' | 'petit' | 'onde' | 'anneau' | 'tape';
 interface Effet { k: Genre; x: number; y: number; x1: number; y1: number; t: number; q: Cote }
 const DUREE_EFFET: Record<Genre, number> = { trait: 0.28, eclat: 0.42, petit: 0.26, onde: 0.8, anneau: 0.7, tape: 0.35 };
+interface Pop { q: Cote; texte: string; coul: string; x: number; dx: number; t: number }
 interface Saut { q: Cote; texte: string; px: number; t: number; dx: number }
 interface Pion extends Point { vx: number; vy: number; elan: number; gris: number; tremble: number }
 
@@ -51,6 +65,7 @@ export class Arene {
   private arbitre: Point = { x: 0.05, y: 0.62 };
   private effets: Effet[] = [];
   private sauts: Saut[] = [];
+  private pops: Pop[] = [];
   private cam = { x: 0, y: 0, z: 1 };
   private zoom = 1;
   private pos: Position = 'debout';
@@ -65,6 +80,9 @@ export class Arene {
   private fleche: { de: Point; a: Point; t: number } | null = null;
   private etiquette: { q: Cote; texte: string; t: number; fort: boolean } | null = null;
   private fini: Cote | null = null;
+  /** L'éclat de chacun des huit côtés, de 0 (éteint) à 1 (plein). */
+  private lueurs: number[] = new Array<number>(8).fill(0);
+  private statCoup = POINGS;
   private graine = 1;
   private cv: HTMLCanvasElement;
   private d: Decor;
@@ -109,6 +127,7 @@ export class Arene {
     if (pos === 'cage' && avant !== 'cage') this.coin = Math.PI * (0.18 + 0.64 * hache(++this.graine));
     if (f.t !== 'soumission') this.prise = -1;
     this.etiquette = null;
+    this.noter(f, pos);
     switch (f.t) {
       case 'round':
         this.coins = false;
@@ -158,18 +177,57 @@ export class Arene {
         break;
     }
   }
+  /** Allume un côté : `force` de 0 à 1. Un côté déjà plus clair n'est pas éteint. */
+  allumer(stat: number, force = 1): void {
+    if (reglages.effets) this.lueurs[stat] = Math.max(this.lueurs[stat], Math.min(1, force));
+  }
+  /** Une vague qui fait le tour de la cage, à partir d'un côté : pour la fin du combat. */
+  private vague(depart: number): void {
+    for (let i = 0; i < 8; i++) setTimeout(() => this.allumer((depart + i) % 8, 0.55), i * 75);
+  }
+  /** Ce que chaque fait allume. Les coups, eux, allument côté par côté dans `frapper`. */
+  private noter(f: Fait, pos: Position): void {
+    switch (f.t) {
+      case 'coup': this.statCoup = statDuCoup(f.nom, pos); break;
+      case 'amenee': this.allumer(LUTTE, f.ok ? 1 : 0.45); break;
+      case 'renverse': this.allumer(SOL, 0.9); break;
+      case 'cage': this.allumer(CLINCH, f.ok ? 1 : 0.4); break;
+      case 'sortie': this.allumer(CLINCH, 0.4); break;
+      case 'releve': this.allumer(LUTTE, 0.4); break;
+      case 'soumission': this.allumer(SOL, f.ok ? 1 : 0.8); break;
+      case 'knockdown': this.allumer(MENTON, 1); this.allumer(this.statCoup, 1); break;
+      case 'fauche': this.allumer(JAMBES, 1); this.allumer(MENTON, 0.6); break;
+      case 'ralenti': this.allumer(CARDIO, 0.8); break;
+      case 'miracle': this.allumer(MENTON, 1); this.allumer(CARDIO, 1); break;
+      case 'cloche': this.allumer(CARDIO, 0.9); break;
+      case 'round': this.vague(0); break;
+      case 'fin': this.vague(f.methode === 'Soumission' ? SOL : f.methode.startsWith('D') ? CARDIO : this.statCoup); break;
+    }
+  }
   /** Un seul coup d'un enchaînement : il part, il arrive ou il passe à côté. */
   frapper(q: Cote, touche: boolean, fort: boolean): void {
     const a = this.pions[q], b = this.pions[q ? 0 : 1], biais = (hache(++this.graine) - 0.5) * 0.14;
     const cible = { x: b.x + biais, y: b.y - biais };
     a.elan = 1;
     this.lancer('trait', cible, a, q);
+    this.allumer(this.statCoup, touche ? (fort ? 1 : 0.7) : 0.35);
+    if (touche && fort) this.allumer(MENTON, 0.7);
+    if (!touche && this.pos === 'debout') this.allumer(ESQUIVE, 0.6);
     if (touche) {
       this.lancer(fort ? 'eclat' : 'petit', cible, a, q);
       b.tremble = fort ? 1 : Math.max(b.tremble, 0.5);
       if (fort) this.secousse = 0.5;
       this.ambiance = Math.min(1, this.ambiance + (fort ? 0.2 : 0.03));
     } else if (this.pos === 'debout') this.ecarter(q ? 0 : 1);
+  }
+  /** Une carte se déclenche : son nom saute au-dessus de celui qui la joue, et un « ×2 » la suit quand la machine la fait agir de nouveau. */
+  carte(q: Cote, cle: Cle, x: number): void {
+    const m = PAR_CLE.get(cle);
+    if (!m) return;
+    this.pops.push({ q, texte: m.nom.toUpperCase(), coul: RARETES[m.rar].couleur, x, dx: ((this.pops.length % 3) - 1) * 96 + (hache(++this.graine) - 0.5) * 24, t: 0 });
+    this.pions[q].elan = Math.max(this.pions[q].elan, 0.5);
+    this.ambiance = Math.min(1, this.ambiance + 0.04 * x);
+    if (x > 1) this.secousse = Math.max(this.secousse, 0.12 * x);
   }
   /** Les dégâts sautent au-dessus de celui qui encaisse ; plus le coup est lourd, plus le nombre est gros. */
   degats(q: Cote, points: number, fort: boolean): void {
@@ -239,6 +297,7 @@ export class Arene {
     // De près, l'action se cale sous le mot en travers de l'écran, jamais derrière.
     this.cam.x += ((z > 1 ? m.x * 0.6 : 0) - this.cam.x) * kc;
     this.cam.y += ((z > 1 ? m.y * 0.8 - 46 / this.Z : 0) - this.cam.y) * kc;
+    for (let i = 0; i < 8; i++) this.lueurs[i] = Math.max(i === SOL && this.prise >= 0 ? 0.55 : 0, this.lueurs[i] - dt * LUEUR);
     this.ambiance = Math.max(0.15, this.ambiance - dt * 0.16);
     this.secousse = Math.max(0, this.secousse - dt * 2.6);
     if (this.prise >= 0) this.prise = Math.min(this.prisePour, this.prise + dt * 1.05);
@@ -254,6 +313,7 @@ export class Arene {
     if (this.salle.width > 300) c.drawImage(this.salle, X(0) - cote / 2, Y(0) - cote / 2, cote, cote);
     c.globalAlpha = 1;
     this.poserTapis(c, X, Y, Z);
+    this.peindreLueurs(c, X, Y);
     if (this.fleche) this.peindreFleche(c, X, Y, dt);
     const r = 0.155;
     this.pion(c, X(this.arbitre.x), Y(this.arbitre.y), 0.08 * Z, BLANC, NOIR, '', NOIR, null);
@@ -285,6 +345,27 @@ export class Arene {
       this.plaque(c, e.texte, X(p.x), Y(p.y) + d * Z + Math.sign(d) * (e.fort ? 24 : 20), (e.fort ? 22 : 16) * (1 + 0.35 * Math.max(0, 1 - e.t / 0.1)), BLANC, NOIR);
     }
     this.peindreSauts(c, X, Y, Z, dt);
+    this.peindrePops(c, X, Y, Z, dt);
+  }
+  /** Les côtés allumés : un liseré clair sur le bord, un voile de sa couleur qui entre un peu dans le tapis. */
+  private peindreLueurs(c: CanvasRenderingContext2D, X: (x: number) => number, Y: (y: number) => number): void {
+    const demi = SEG / 2, vers = (a: number, apotheme: number): [number, number] => [X(Math.cos(a) * apotheme / Math.cos(demi)), Y(Math.sin(a) * apotheme / Math.cos(demi))];
+    for (let i = 0; i < 8; i++) {
+      const l = this.lueurs[i];
+      if (l < 0.02) continue;
+      const mid = -Math.PI / 2 + i * SEG, couleur = COULEURS[i], gonfle = 0.02 * l;
+      const bande = (a0: number, a1: number): [number, number][] => [vers(mid - demi, a0), vers(mid + demi, a0), vers(mid + demi, a1), vers(mid - demi, a1)];
+      const poly = (pts: [number, number][]): void => { c.beginPath(); pts.forEach(([x, y]) => c.lineTo(x, y)); c.closePath(); };
+      // Le voile : de la couleur du côté, il s'efface en entrant dans la cage.
+      const dx = Math.cos(mid), dy = Math.sin(mid), g = c.createLinearGradient(X(dx), Y(dy), X(dx * 0.84), Y(dy * 0.84));
+      g.addColorStop(0, `${couleur}${Math.round(88 * l).toString(16).padStart(2, '0')}`);
+      g.addColorStop(1, `${couleur}00`);
+      poly(bande(1, 0.84)); c.fillStyle = g; c.fill();
+      // Le bord : toute la bande de la couleur, un trait clair au milieu.
+      poly(bande(1.02, 1.1 + gonfle)); c.globalAlpha = Math.min(1, 0.55 * l); c.fillStyle = couleur; c.fill();
+      poly(bande(1.045, 1.075)); c.globalAlpha = Math.min(1, 0.7 * l); c.fillStyle = '#FFFFFF'; c.fill();
+      c.globalAlpha = 1;
+    }
   }
   /** Le nom se met du côté opposé à l'adversaire : les deux plaques ne se chevauchent jamais. */
   private decalageNom(i: Cote): number {
@@ -398,6 +479,28 @@ export class Arene {
     }
     c.globalAlpha = 1;
     this.effets = this.effets.filter((e) => e.t < DUREE_EFFET[e.k]);
+  }
+  /** Les cartes qui se déclenchent : un petit mot qui monte, à la couleur de leur rareté, et le nombre de fois en gros s'il y en a plusieurs. */
+  private peindrePops(c: CanvasRenderingContext2D, X: (x: number) => number, Y: (y: number) => number, Z: number, dt: number): void {
+    c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineJoin = 'miter'; c.miterLimit = 2.5;
+    for (const s of this.pops) {
+      s.t += dt;
+      const p = this.pions[s.q], k = Math.min(1, s.t / 0.1), haut = s.q ? 1 : -1;
+      const x = Math.max(60, Math.min(this.w - 60, X(p.x) + s.dx)), y = Y(p.y) + haut * (0.52 * Z + ease(s.t / 0.9) * 40);
+      c.globalAlpha = Math.max(0, Math.min(1, (0.95 - s.t) / 0.3));
+      const px = 15 * (1 + 0.4 * (1 - k)) + (s.x > 1 ? 3 : 0);
+      c.font = `800 ${px}px ${FONT}`;
+      c.strokeStyle = NOIR; c.lineWidth = px * 0.34; c.strokeText(s.texte, x, y);
+      c.fillStyle = s.coul; c.fillText(s.texte, x, y);
+      if (s.x > 1) {
+        const g = 30 * (1 + 0.6 * (1 - k)), t = `×${s.x}`;
+        c.font = `800 ${g}px ${FONT}`;
+        c.strokeStyle = NOIR; c.lineWidth = g * 0.3; c.strokeText(t, x, y + haut * 26);
+        c.fillStyle = BLANC; c.fillText(t, x, y + haut * 26);
+      }
+    }
+    c.globalAlpha = 1;
+    this.pops = this.pops.filter((s) => s.t < 0.95);
   }
   private peindreSauts(c: CanvasRenderingContext2D, X: (x: number) => number, Y: (y: number) => number, Z: number, dt: number): void {
     c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineJoin = 'miter'; c.miterLimit = 2.5;

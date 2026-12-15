@@ -1,6 +1,7 @@
 import { points } from '../core/camp.ts';
+import { modele, RARETES } from '../core/cartes.ts';
 import { COULEURS, STATS, type Stats } from '../core/donnees.ts';
-import { adversaire, declin, gainsCamp, monNiveau, monterDansLaCage, niveauDe, prixSeance, relancer, statsApresCamp, statsVues, type Partie } from '../core/partie.ts';
+import { adversaire, contributionsCamp, declin, gainsCamp, monNiveau, monterDansLaCage, niveauDe, prixSeance, relancer, statsApresCamp, statsVues, type Partie } from '../core/partie.ts';
 import { $, $$, anime, app, argent, arrivee, badge, bilan, bouton, centre, centrerFond, claquer, compter, confettis, ecouter, entete, esc, largeur, pourcent, rebond, taille, vibrer, voler } from './commun.ts';
 import { calculerCote, coteConnue } from './cotes.ts';
 import { cote } from './ecranHub.ts';
@@ -32,6 +33,9 @@ export function ecranCamp(p: Partie, sauver: () => void, suite: () => void): voi
   /** Tes statistiques du moment : la roue et ton niveau bougent ensemble. */
   const viser = (s: Stats): void => { const n = monNiveau(p, s); roue.viser(statsVues(p, s), n); $('.duel .niv.moi b', zone).textContent = String(n); };
   $('.trou', zone).append(roue.el);
+  const machine = document.createElement('div');
+  machine.className = 'machine';
+  $('.trou', zone).append(machine);
   centrerFond(roue.el);
   if (perte) $('.trou', zone).insertAdjacentHTML('beforeend', `<p class="age-m">L’âge : −${perte}</p>`);
 
@@ -58,6 +62,23 @@ export function ecranCamp(p: Partie, sauver: () => void, suite: () => void): voi
     $('.chances', zone).style.setProperty('--x', `${x * 100}%`);
     if (anim && Math.abs(x - de) > 0.015) rebond($('.chances span', zone), x > de ? 1.3 : 0.85);
   }
+  /** Les cartes qui ont joué, l'une après l'autre : chacune saute avec ce qu'elle a rapporté, et la séance prend de la vitesse. */
+  async function montrerMachine(moment: number, animer: boolean): Promise<void> {
+    machine.replaceChildren();
+    for (const x of contributionsCamp(p).slice(0, 6)) {
+      if (moment !== tour) return;
+      const m = modele(x.id), el = document.createElement('span');
+      el.className = 'chip';
+      el.style.setProperty('--k', RARETES[m.rar].couleur);
+      el.innerHTML = `${esc(m.nom)} <b>+${x.points}</b>`;
+      machine.append(el);
+      if (!animer) continue;
+      claquer(el, 1.7);
+      jouerSon('jeton', 0, 0.5);
+      vibrer(10);
+      await fil.attendre(150);
+    }
+  }
   /** Le barème s'allume sur le plus gros groupe. */
   const allumer = (gros: number): void => $$('.bareme span', zone).forEach((s) => s.classList.toggle('on', Number(s.dataset.n) === gros));
   /** Où sont les dés et les cases de la roue : lu une seule fois par lancer, quand rien ne bouge encore. */
@@ -70,7 +91,7 @@ export function ecranCamp(p: Partie, sauver: () => void, suite: () => void): voi
     $$('.de', zone).forEach(direDe);
     allumer(Math.max(...g.map((y) => y.n)));
     viser(ou ? de : apres);
-    if (!ou) { const x = await calcul; if (moment === tour) montrerChance(x, false); return; }
+    if (!ou) { const x = await calcul; if (moment === tour) { montrerChance(x, false); void montrerMachine(moment, false); } return; }
     const els = $$('.de', zone), gros = [...g].sort((x, y) => y.n - x.n || y.points - x.points)[0];
     if (gros.n >= 2) jouerSon(`pareils${Math.min(gros.n, 5) as 2 | 3 | 4 | 5}`);
     if (gros.n >= 3) {
@@ -91,6 +112,7 @@ export function ecranCamp(p: Partie, sauver: () => void, suite: () => void): voi
     }));
     if (moment !== tour) return;
     viser(apres);
+    void montrerMachine(moment, true);
     const x = await calcul;
     if (moment !== tour) return;
     montrerChance(x, true);
@@ -104,6 +126,7 @@ export function ecranCamp(p: Partie, sauver: () => void, suite: () => void): voi
     tour++;
     $$('.jeton', zone).forEach((j) => j.remove());
     $('.annonce', zone).innerHTML = '';
+    machine.replaceChildren();
     viser(avant);
     zone.classList.add('roule');
     jouerSon('roule');

@@ -1,5 +1,5 @@
 import { lireDes, plusGros, proposerGarde, type Gain } from './camp.ts';
-import { effets, LIMITE_MAX, modele, pleine, poidsRarete, RARETES, SERIE_MAX, tirerCartes, type Carte, type Cle, type Effets, type Famille, type Rarete } from './cartes.ts';
+import { bonusDeck, CHAINE_MAX, ECHO_MAX, effets, LIMITE_MAX, modele, pleine, poidsRarete, RARETES, SERIE_MAX, tirerCartes, type Carte, type Cle, type Effets, type Famille, type Rarete } from './cartes.ts';
 import { chances, chancesParMorceaux, combattre, type Chiffres, type Combattant, type Resultat } from './combat.ts';
 import {
   AGE_DECLIN, AGE_DEPART, AGE_FIN, COMBATS_PAR_AN, COUT_DEFAITE, DEFAITES_FIN, DEFAITES_RENVOI, DES_MAX, moyenne, NB_DES, NIVEAU_DEPART, NON_CLASSE, ORGS, PLACES, RANG_TITRE, RELANCES, SANS_CONTRAT, SOMMET, style, STYLES, VICTOIRES_AMATEUR, type Org, type Stats,
@@ -83,17 +83,29 @@ export const rangTitre = (p: Partie): number => (p.contrat.clause === 'titre' ? 
 
 /** Ce que pèse chaque effet de combat, en part de niveau et par unité : mesuré par tools/equilibre.ts. */
 const POIDS: Partial<Record<Cle, number>> = {
-  lourde: 0.0032, tibias: 0.0035, genou: 0.0024, slam: 0.0023, etau: 0.00071, esquive: 0.0044, cou: 0.047, souffle: 0.31,
-  debut: 0.43, glace: 0.0068, unedeux: 0.043, faucheur: 0.00054, corps: 0.3, bulldozer: 0.064, toile: 0.027, pivot: 0.026,
-  roc: 0.39, apnee: 0.021, fin: 0.23, jambes: 0.016, releve: 0.013, defense: 0.08, blesse: 0.2, knockdown: 0.027,
-  serrure: 0.024, contre: 0.043, colle: 0.024, soin: 0.002, marteau: 0.019, coudes: 0.018, garde: 0.03, eclair: 0.0057,
-  altitude: 0.13, mur: 0.17, echo: 0.0016, foudre: 0.001, boa: 0.041, miracle: 0.0011, vies: 0.26,
+  lourde: 0.0032, tibias: 0.0030, genou: 0.0025, slam: 0.0022, etau: 0.00068, esquive: 0.0034, cou: 0.037, souffle: 0.31, debut: 0.43, glace: 0.0063,
+  unedeux: 0.047, colle: 0.027, faucheur: 0.00022, apnee: 0.034, releve: 0.011, contre: 0.035, serrure: 0.015, corps: 0.22, bulldozer: 0.061,
+  toile: 0.026, pivot: 0.023, roc: 0.36, fin: 0.23, jambes: 0.014, defense: 0.077, garde: 0.029, soin: 0.0019, marteau: 0.013, coudes: 0.013,
+  boa: 0.047, foudre: 0.00083, blesse: 0.16, knockdown: 0.024, eclair: 0.0042, altitude: 0.13, mur: 0.16, miracle: 0.0012, vies: 0.26,
 };
+/** Les cartes qui se déclenchent, et ce qu'elles pèsent seules : « La machine » les répète, « Réaction en chaîne » les compte. */
+const DECLENCHEURS: readonly (keyof typeof POIDS)[] = ['lourde', 'tibias', 'genou', 'slam', 'etau', 'esquive', 'glace', 'faucheur', 'eclair', 'foudre', 'soin'];
+/** Combien de déclenchements un combat compte en moyenne, par carte qui se déclenche : mesuré sur des combats de trois rounds. */
+const DECLENCHEMENTS = 5;
+/** Ce que « La machine » ajoute : la part de niveau des déclencheurs, répétée autant de fois qu'elle agit en plus. */
+const machine = (e: Effets): number => {
+  if (!e.echo) return 0;
+  let en_plus = 0, p = 1;
+  for (let i = 1; i < ECHO_MAX; i++) { p *= e.echo; en_plus += p; }
+  return en_plus * DECLENCHEURS.reduce((t, c) => t + POIDS[c]! * e[c], 0);
+};
+/** Ce que « Réaction en chaîne » ajoute : un petit bonus par carte qui s'est déclenchée, en moyenne sur un combat. */
+const chaine = (e: Effets): number => e.chaine * Math.min(CHAINE_MAX, DECLENCHEMENTS * DECLENCHEURS.filter((c) => e[c] > 0).length * (1 + 0.5 * e.echo)) * 0.5;
 /** Victoires avant la limite, depuis le début. */
 export const finitions = (p: Partie): number => p.carriere.filter((l) => l.issue === 'V' && !l.methode.startsWith('D')).length;
 /** Le bonus général du moment : les cartes permanentes et la série en cours. */
 const elan = (p: Partie, e: Effets): number =>
-  e.parFrappe + e.parSol + e.parPhysique + e.serie * Math.min(SERIE_MAX, victoiresDeSuite(p))
+  bonusDeck(e) + e.serie * Math.min(SERIE_MAX, victoiresDeSuite(p))
   + (e.limite ? e.limite * Math.min(LIMITE_MAX, finitions(p)) : 0) + e.ceintures * p.ceintures.length;
 /** Tes statistiques telles qu'elles comptent dans la cage, cartes comprises. */
 export function statsVues(p: Partie, stats: Stats = p.stats): Stats { const t = elan(p, mesEffets(p)); return stats.map((x) => Math.round(x * (1 + t))); }
@@ -102,6 +114,7 @@ export function monNiveau(p: Partie, stats: Stats = p.stats): number {
   const e = mesEffets(p);
   let k = 1 + elan(p, e);
   for (const c of Object.keys(POIDS) as (keyof typeof POIDS)[]) k += POIDS[c]! * e[c];
+  k += machine(e) + chaine(e);
   return Math.round(moyenne(stats) * k);
 }
 export const niveauDe = (a: Adversaire): number => Math.round(moyenne(a.stats));
@@ -263,9 +276,20 @@ export function relancer(p: Partie): boolean {
   c.garde = proposerGarde(c.des, c.garde);
   return true;
 }
+/** Les cartes qui changent ce que rapportent les dés posés. */
+const CARTES_CAMP: readonly Cle[] = ['paire', 'brelan', 'carre', 'varie', 'gros', 'second', 'joker', 'points', 'coach', 'huit'];
+/** Ce que chaque carte du camp ajoute à la séance en cours : la séance avec toutes les cartes, moins la séance sans elle. */
+export function contributionsCamp(p: Partie): { id: string; points: number }[] {
+  const c = p.camp;
+  if (!c) return [];
+  const bonus = orgDe(p).regle === 'camp' ? 2 : 0;
+  const total = (main: readonly Carte[]): number => { const e = effets(main); return lireDes(c.des, p.coachs, e, bonus).reduce((s, g) => s + g.points, 0) + 8 * e.huit; };
+  const tout = total(p.main);
+  return p.main.filter((k) => CARTES_CAMP.includes(modele(k.id).cle)).map((k) => ({ id: k.id, points: tout - total(p.main.filter((x) => x !== k)) })).filter((x) => x.points > 0).sort((a, b) => b.points - a.points);
+}
 export const gainsCamp = (p: Partie): Gain[] => lireDes(p.camp!.des, p.coachs, mesEffets(p), orgDe(p).regle === 'camp' ? 2 : 0);
 /** Le physique recule sur la fin, un peu plus chaque année : une part de ce qu'on a, quel que soit le niveau. */
-export const declin = (p: Partie): number => Math.round(p.stats.reduce((a, b) => a + b, 0) * 0.012 * Math.max(0, age(p) - AGE_DECLIN + 1));
+export const declin = (p: Partie): number => Math.round(p.stats.reduce((a, b) => a + b, 0) * 0.012 * Math.max(0, age(p) - AGE_DECLIN + 1) * (mesEffets(p).eternel ? 0.5 : 1));
 export function appliquer(stats: Stats, gains: readonly Gain[], perte = 0, tous = 0): Stats {
   const s = stats.map((x) => x + tous);
   for (const g of gains) s[g.stat] += g.points;
@@ -454,10 +478,11 @@ export const RAYON: readonly Pack[] = [
   { id: 'large', nom: 'Grand choix', prix: 2, choix: 5, plus: 0.4, min: 1, couleur: '#E84B8F' },
   { id: 'mystere', nom: 'Mystère', prix: 1.5, choix: 1, plus: 2, min: 0, couleur: '#1FB2D6' },
   { id: 'mythe', nom: 'Mythique', prix: 14, choix: 2, plus: 3, min: 4, sure: 5, couleur: '#FF5C7A' },
+  { id: 'pantheon', nom: 'Panthéon', prix: 36, choix: 2, plus: 4.5, min: 5, sure: 6, couleur: '#2FE3E0' },
 ];
 export const pack = (id: string): Pack => [...PACKS, ...RAYON].find((x) => x.id === id)!;
 function remplirRayon(p: Partie): void {
-  const l = RAYON.filter((x) => x.id !== 'mythe' || p.org >= 5), pris: string[] = [];
+  const l = RAYON.filter((x) => (x.id !== 'mythe' || p.org >= 5) && (x.id !== 'pantheon' || p.org >= 7)), pris: string[] = [];
   while (pris.length < 3) { const x = choisir(p.h, l).id; if (!pris.includes(x)) pris.push(x); }
   p.rayon = pris;
 }
