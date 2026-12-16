@@ -1,6 +1,7 @@
 import { COULEURS, NON_CLASSE, type Stats } from '../core/donnees.ts';
 import { affiche } from './affiches.ts';
-import { modele, RARETES, texteCarte, type Carte, type Rarete } from '../core/cartes.ts';
+import { modele, RARETES, rarete as rareteCarte, texteCarte, type Carte, type Rarete } from '../core/cartes.ts';
+import { modelePassif, textePassif, type Passif } from '../core/passifs.ts';
 import { palmares, type Issue, type Partie } from '../core/partie.ts';
 import { embleme, ico } from './icones.ts';
 import { chaqueImage, filCourant } from './temps.ts';
@@ -55,12 +56,14 @@ export const effet = (c: Carte): string => {
   for (const [r, k] of MOTS) t = t.replace(r, (mot) => `\u0001${faits.push(`<b style="--s:${k}">${mot}</b>`) - 1}\u0002`);
   return t.replace(/\u0001(\d+)\u0002/g, (_, i: string) => faits[Number(i)]);
 };
-/** Une carte à jouer : le tour, l'affiche et le bandeau du bas ont la couleur de sa rareté. Le niveau est écrit. */
+/** Une carte à jouer : le tour, l'affiche et le bandeau du bas ont la couleur de sa rareté, celle qu'elle a atteinte. Sa famille et son niveau sont écrits. */
 export function carte(c: Carte, o: { attr?: string; cls?: string; tag?: string } = {}): string {
-  const m = modele(c.id), balise = o.attr ? 'button' : 'div';
-  return `<${balise} class="carte r${m.rar} ${o.cls ?? ''}" style="--k:${RARETES[m.rar].couleur}" ${o.attr ?? ''}><span class="carte-i">${affiche(c.id, m.rar)}<span class="carte-n" role="img" aria-label="Niveau ${c.niv} sur ${m.max}">${Array.from({ length: m.max }, (_, i) => `<i class="${i < c.niv ? 'on' : ''}${o.tag && i === c.niv - 1 ? ' neuf' : ''}"></i>`).join('')}</span>${o.tag ? `<span class="carte-tag">${o.tag}</span>` : ''}
-    <b>${m.nom}</b><span class="carte-t">${effet(c)}</span><span class="carte-b">${RARETES[m.rar].nom}</span></span></${balise}>`;
+  const m = modele(c.id), r = rareteCarte(c), balise = o.attr ? 'button' : 'div';
+  return `<${balise} class="carte r${r} ${o.cls ?? ''}" style="--k:${RARETES[r].couleur}" ${o.attr ?? ''}><span class="carte-i">${affiche(c.id, r)}<span class="carte-f">${m.fam}</span><span class="carte-n" role="img" aria-label="Niveau ${c.niv} sur ${m.max}">${Array.from({ length: m.max }, (_, i) => `<i class="${i < c.niv ? 'on' : ''}${o.tag && i === c.niv - 1 ? ' neuf' : ''}"></i>`).join('')}</span>${o.tag ? `<span class="carte-tag">${o.tag}</span>` : ''}
+    <b>${m.nom}</b><span class="carte-t">${effet(c)}</span><span class="carte-b">${RARETES[r].nom}</span></span></${balise}>`;
 }
+/** Un passif : son nom à la couleur de sa rareté, et ce qu'il donne. */
+export const passif = (x: Passif): string => `<li class="passif" style="--k:${RARETES[x.rar].couleur}"><i class="octr"></i><span><b>${modelePassif(x.id).nom}</b><small>${RARETES[x.rar].nom} · ${textePassif(x)}</small></span></li>`;
 
 // ---- Le mouvement ----
 /** Animation d'un élément, à la vitesse du fil en cours. Sans les effets, tout se pose d'un coup. */

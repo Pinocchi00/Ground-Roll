@@ -1,6 +1,6 @@
 import './style.css';
 import { AGE_DECLIN, AGE_FIN, COUT_DEFAITE, DEFAITES_FIN, DEFAITES_RENVOI, ORGS, RANG_TITRE } from '../core/donnees.ts';
-import { continuer, DUREE, finDuCombat, NB_COACHS, nouvellePartie, orgDe, PRIME, rester, signer, victoires, type Partie } from '../core/partie.ts';
+import { continuer, DUREE, finDuCombat, migrer, NB_COACHS, nouvellePartie, orgDe, PRIME, rester, signer, victoires, type Partie } from '../core/partie.ts';
 import { nouveauxSucces, SUCCES } from '../core/succes.ts';
 import { $, app, bouton, centrerFond, fenetre, iris } from './commun.ts';
 import { teindreTunnel, TUNNEL } from './arene.ts';
@@ -15,8 +15,8 @@ import { ambiance, demarrerSons, jouerAir, reglerSons, taireAir } from './sons.t
 import { nouveauFil } from './temps.ts';
 
 const gardee = lirePartie<{ version: number }>();
-// Les règles ont changé en profondeur : une carrière d'avant ne peut pas continuer.
-let partie: Partie | null = gardee?.version === 4 ? gardee as Partie : null;
+// Une carrière d'avant la version 4 ne peut pas continuer ; celle de la version 4 passe aux nouvelles cartes.
+let partie: Partie | null = migrer(gardee);
 const sauver = (): void => garderPartie(partie);
 const graine = (): number => Math.floor(Math.random() * 2 ** 31);
 

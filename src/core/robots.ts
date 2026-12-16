@@ -1,23 +1,24 @@
 import { modele, valeur, type Carte, type Cle } from './cartes.ts';
 import { PLACES } from './donnees.ts';
 import {
-  chancesContre, choisirAdversaire, continuer, finDuCombat, monNiveau, monterDansLaCage, niveauDuRang, ouvrirPack, payerCoach, prendreCarte, prixCoach, prixPack, proposer, relancer, rester, signer, vendreReserve, type Partie,
+  chancesContre, choisirAdversaire, continuer, evoluer, finDuCombat, monNiveau, monterDansLaCage, niveauDuRang, ouvrirPack, PACKS, payerCoach, prendreCarte, prixCoach, prixEvolution, prixPack, proposer, relancer, rester, signer, vendreReserve, type Partie,
 } from './partie.ts';
 import { entier } from './rng.ts';
 
 /** Quatre façons de jouer, pour régler la difficulté sans la deviner. L'expert optimise tout. */
 export type Robot = 'hasard' | 'prudent' | 'malin' | 'expert';
 
+/** Les règles que le niveau affiché ne compte pas : le camp, l'argent, les combats particuliers. Leur part se lit sur l'échelle des cartes. */
+const HORS_NIVEAU = new Set<Cle>(['relances', 'des', 'paire', 'brelan', 'carre', 'varie', 'gros', 'pipe', 'joker', 'huit', 'points', 'coach', 'second', 'bourse', 'finition', 'prix', 'interets', 'jackpot', 'titre', 'fort']);
 /** Ce que vaut une carte pour la suite de la carrière : sa force au combat, ou ce qu'elle fait gagner au camp. */
-const CAMP: Partial<Record<Cle, number>> = { paire: 0.012, brelan: 0.01, carre: 0.006, varie: 0.004, gros: 0.16, joker: 0.08, points: 0.4, huit: 0.14, coach: 0.03, relances: 0.07, des: 0.11, pipe: 0.1, bourse: 0.06, finition: 0.02, prix: 0.06, interets: 0.2, jackpot: 0.01, titre: 0.3, fort: 0.3, serie: 4, ceintures: 1, limite: 4 };
 function merite(p: Partie, c: Carte): number {
-  const { cle } = modele(c.id), main = p.main;
+  const m = modele(c.id), main = p.main;
   p.main = main.filter((x) => x.id !== c.id);
   const sans = monNiveau(p);
   p.main = [...p.main, c];
   const avec = monNiveau(p);
   p.main = main;
-  return avec / sans - 1 + (CAMP[cle] ?? 0) * valeur(c);
+  return avec / sans - 1 + (HORS_NIVEAU.has(m.cle) ? m.u * valeur(c) : 0);
 }
 function ranger(p: Partie): void {
   const tout = [...p.main, ...p.reserve];
@@ -61,14 +62,27 @@ export function jouerUnTour(p: Partie, r: Robot): void {
     if (bon === undefined && p.org) rester(p); else signer(p, bon ?? l[0], r === 'prudent' ? 'prime' : 'titre');
   }
 }
+/** L'expert joue comme un bon joueur : il fait évoluer son deck, vise les packs Panthéon et Mythique, puis la salle. */
+function investir(p: Partie): void {
+  for (const id of ['pantheon', 'mythe']) {
+    if ((p.rayon.includes(id) || PACKS.some((x) => x.id === id)) && prixPack(p, id) <= p.argent && ouvrirPack(p, id)) prendreCarte(p, meilleure(p, p.tirage!.choix));
+  }
+  for (let i = 0; i < 6; i++) {
+    const l = p.main.map((c, k) => [k, prixEvolution(p, c)] as const).filter(([, x]) => x !== null && x <= p.argent).sort((a, b) => b[1]! - a[1]!);
+    if (!l.length || !evoluer(p, 'main', l[0][0])) break;
+  }
+}
 function depenser(p: Partie, r: Robot): void {
-  if (r === 'expert') ranger(p);
+  if (r === 'expert') { ranger(p); investir(p); }
   const ordre = [...p.stats.keys()].sort((a, b) => p.stats[b] - p.stats[a]);
   if (r === 'prudent') ordre.reverse();
+  // L'expert met de côté pour un pack Panthéon dès qu'il peut en voir un, tant qu'il n'en a pas.
+  const panth = [...p.main, ...p.reserve].some((c) => (c.rar ?? modele(c.id).rar) === 6);
+  const garde = r === 'expert' && p.org >= 4 && !panth ? prixPack(p, 'pantheon') : 0, libre = (): number => p.argent - garde;
   for (let i = 0; i < 40; i++) {
     const s = (r === 'expert' ? ordre.slice(0, 5) : ordre).map((x) => [x, prixCoach(p, x) ?? Infinity]).sort((a, b) => a[1] - b[1])[0];
-    if (s[1] <= p.argent * (r === 'expert' ? 1 : 0.7)) { payerCoach(p, s[0]); continue; }
-    const id = ['champion', 'pro', 'club'].find((x) => prixPack(p, x) <= p.argent * (r === 'expert' ? 1 : 0.6));
+    if (s[1] <= libre() * (r === 'expert' ? 1 : 0.7)) { payerCoach(p, s[0]); continue; }
+    const id = ['champion', 'pro', 'club'].find((x) => prixPack(p, x) <= libre() * (r === 'expert' ? 1 : 0.6));
     if (!id || !ouvrirPack(p, id)) break;
     prendreCarte(p, meilleure(p, p.tirage!.choix));
   }

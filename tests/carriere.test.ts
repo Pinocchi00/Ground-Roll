@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { modele, MODELES } from '../src/core/cartes.ts';
+import { modele, MODELES, NIV_MAX } from '../src/core/cartes.ts';
 import { AGE_DECLIN, AGE_DEPART, AGE_FIN, COMBATS_PAR_AN, DEFAITES_FIN, DES_MAX, NIVEAU_DEPART, NON_CLASSE, ORGS, PLACES, STATS, STYLES } from '../src/core/donnees.ts';
 import {
   age, ajouterCarte, bourseDe, chancesContre, choisirAdversaire, classement, continuer, declin, defaitesDeSuite, dernierCombat, derniers, DUREE, equiper, finDuCombat, gainsCamp, menaceRenvoi, monNiveau, monterDansLaCage, NB_COACHS, nbDes, negocier,
@@ -97,10 +97,9 @@ describe('la carrière', () => {
     }
     expect(p.ceintures).toEqual([8]);
   });
-  it('trop fort pour son organisation, on vient te chercher même mal classé', () => {
+  it('trop fort pour son organisation, on vient te chercher dès la première victoire, même mal classé', () => {
     const p = pro(6);
     p.stats = STATS.map(() => ORGS[1].haut + 15);
-    combat(p, true);
     combat(p, true);
     expect(p.rang).toBeGreaterThan(5);
     expect(p.phase).toBe('offres');
@@ -401,11 +400,11 @@ describe('l’argent et les cartes', () => {
     expect(pack('club').nom).toBe('Club');
   });
   it('six places, puis la réserve ; un double monte de niveau jusqu’au maximum', () => {
-    const p = neuve(10), cinq = MODELES.filter((m) => m.max === 5);
+    const p = neuve(10), cinq = MODELES;
     for (const m of cinq.slice(0, 7)) ajouterCarte(p, m.id);
     expect([p.main.length, p.reserve.length]).toEqual([PLACES, 1]);
     for (let i = 0; i < 9; i++) ajouterCarte(p, cinq[0].id);
-    expect(p.main[0].niv).toBe(5);
+    expect(p.main[0].niv).toBe(NIV_MAX);
     const a = p.reserve[0].id;
     equiper(p, 0, 2);
     expect(p.main[2].id).toBe(a);

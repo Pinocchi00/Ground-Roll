@@ -103,6 +103,7 @@ export const AFFICHES: Record<string, string> = {
 
   // ---- Épiques
   sixieme: `${deDePlus('+1', 6, CIEL)}${brille(-24, -34, 9)}`,
+  huitde: `${deDePlus('8', 8, '#2FE3E0')}${brille(-26, -36, 10)}${brille(30, -30, 7)}`,
   garde: `${plat('M-32-46H32L42-36V2L28 28 0 47-28 28-42 2V-36z', ESQUIVE)}${clair('M-32-46H0V47L-28 28-42 2V-36z', 0.25)}${trait('M-25-33H25L29-29V-1L19 18 0 31-19 18-29-1V-29z', BLANC, 5)}${vol(etoile(0, -2, 17), OR)}${trait('M-32-46H32L42-36V2L28 28 0 47-28 28-42 2V-36z', NOIR, 5)}`,
   frappeur: `${de(0, 0, -21, 25)}${de(1, -28, 20, 25)}${de(2, 28, 20, 25)}`,
   grappleur: `${de(3, 0, -21, 25)}${de(4, -28, 20, 25)}${de(7, 28, 20, 25)}`,
@@ -140,7 +141,7 @@ const CADRES: Record<string, readonly [number, number, number]> = {
   pivot: [0, 0, 1], roc: [0, -17, 0.82], apnee: [-2, 0, 0.86], brelans: [0, -8, 0.95], fin: [0, 2, 1.04], finition: [3, 0, 0.91],
   jambes: [0, 0, 1], releve: [0, -3, 0.97], defense: [0, 0, 1], relance: [0, 0, 0.98], carres: [0, 0, 0.96], varie: [0, 0, 0.98],
   blesse: [0, 3, 1.04], chasseur: [0, 0, 0.89], serrure: [0, -4, 1.02], contre: [1, 5, 0.9], colle: [1, -2, 0.97], recup: [0, -4, 0.94],
-  marteau: [0, -10, 0.86], coudes: [0, 0, 1], fort: [0, 6, 0.96], interets: [0, -5, 0.83], sixieme: [0, -7, 0.96], garde: [0, 5, 0.94],
+  marteau: [0, -10, 0.86], coudes: [0, 0, 1], fort: [0, 6, 0.96], interets: [0, -5, 0.83], sixieme: [0, -7, 0.96], huitde: [0, -7, 0.96], garde: [0, 5, 0.94],
   frappeur: [0, -8, 0.93], grappleur: [0, -8, 0.93], forteresse: [0, -10, 0.87], gros: [-5, 0, 0.97], serie: [0, 2, 1.04], titre: [0, 0, 1],
   coach: [-2, 4, 1.01], eclair: [0, -9, 0.88], souffle: [0, 0, 1], septieme: [0, 0, 1], joker: [-4, 2, 0.92], mur: [0, 0, 1],
   machine: [-8, 0, 0.82], foudre: [0, 0, 1], boa: [0, -3, 0.89], miracle: [0, 0, 0.93], jackpot: [2, -1, 0.89], huitieme: [0, 0, 1.09],

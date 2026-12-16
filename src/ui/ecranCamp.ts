@@ -1,5 +1,5 @@
 import { points } from '../core/camp.ts';
-import { modele, RARETES } from '../core/cartes.ts';
+import { modele, RARETES, rarete } from '../core/cartes.ts';
 import { COULEURS, STATS, type Stats } from '../core/donnees.ts';
 import { adversaire, contributionsCamp, declin, gainsCamp, monNiveau, monterDansLaCage, niveauDe, prixSeance, relancer, statsApresCamp, statsVues, type Partie } from '../core/partie.ts';
 import { $, $$, anime, app, argent, arrivee, badge, bilan, bouton, centre, centrerFond, claquer, compter, confettis, ecouter, entete, esc, largeur, pourcent, rebond, taille, vibrer, voler } from './commun.ts';
@@ -67,9 +67,9 @@ export function ecranCamp(p: Partie, sauver: () => void, suite: () => void): voi
     machine.replaceChildren();
     for (const x of contributionsCamp(p).slice(0, 6)) {
       if (moment !== tour) return;
-      const m = modele(x.id), el = document.createElement('span');
+      const m = modele(x.id), k = p.main.find((c) => c.id === x.id), el = document.createElement('span');
       el.className = 'chip';
-      el.style.setProperty('--k', RARETES[m.rar].couleur);
+      el.style.setProperty('--k', RARETES[k ? rarete(k) : m.rar].couleur);
       el.innerHTML = `${esc(m.nom)} <b>+${x.points}</b>`;
       machine.append(el);
       if (!animer) continue;

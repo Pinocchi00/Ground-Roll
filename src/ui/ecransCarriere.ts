@@ -42,7 +42,7 @@ export function ecranCreation(h: Hasard, commencer: (i: Identite, d: Depart) => 
   z.innerHTML = `${entete('Ton combattant', null)}<div class="corps">
       ${bloc(`<div class="cre">${champ('prenom', 'Prénom')}${champ('surnom', 'Surnom')}${champ('nom', 'Nom', 'gros')}${bouton(ico('de', 30), 'data-a="nom" aria-label="Tirer un autre nom"', 'petit')}</div>`)}
       <div class="tt"><h2>Son style</h2></div>
-      <div class="styles arrive">${STYLES.map((x) => `<button class="sty" data-a="style" data-i="${x.id}"><span>${tuile(x.fort[0], 26)}${tuile(x.fort[1], 26)}</span><b>${x.nom}</b></button>`).join('')}</div>
+      <div class="styles arrive">${STYLES.map((x) => `<button class="sty" data-a="style" data-i="${x.id}"><span>${x.fort.length ? x.fort.map((f) => tuile(f, 26)).join('') : `${tuile(0, 26)}${tuile(4, 26)}`}</span><b>${x.nom}</b></button>`).join('')}</div>
       <p class="sty-t arrive"></p><div class="face arrive"></div>
       ${ouverts ? `<div class="tt"><h2>Son départ</h2></div><div class="departs arrive">${DEPARTS.map((d) => { const ferme = d.succes > reglages.succes.length; return `<button data-a="depart" data-i="${d.id}" ${ferme ? 'disabled' : ''}><b>${d.nom}</b><small>${ferme ? `${d.succes} succès` : d.texte}</small></button>`; }).join('')}</div>` : ''}
       </div><div class="action">${bouton(`Commencer ${ico('fleche', 20)}`, 'data-a="go"', 'jaune')}</div>`;
@@ -53,7 +53,10 @@ export function ecranCreation(h: Hasard, commencer: (i: Identite, d: Depart) => 
     const choisi = (sel: string, v: string): void => $$(sel, z).forEach((b) => { const on = b.dataset.i === v; b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); });
     choisi('.sty', id.style);
     choisi('.departs button', depart);
-    $('.sty-t', z).innerHTML = `Fort en <b>${s.fort.map((x) => STATS[x].nom.toLowerCase()).join(' et ')}</b>, faible en <b>${s.faible.map((x) => STATS[x].nom.toLowerCase()).join(' et ')}</b>`;
+    const noms = (l: readonly number[]): string => l.map((x) => STATS[x].nom.toLowerCase()).join(' et ');
+    $('.sty-t', z).innerHTML = s.fort.length
+      ? `Fort en <b>${noms(s.fort)}</b>, faible en <b>${noms(s.faible)}</b>. Au camp, tes dés tombent plus souvent sur ${noms(s.fort)}.`
+      : 'Ni force ni faiblesse. Au camp, tes dés tombent sur tout, au hasard.';
     barres.montrer(statsDe({ s: 1 }, id.style, NIVEAU_DEPART, 0.3, 0), null);
   }
   const entree = (k: string): HTMLInputElement => $<HTMLInputElement>(`[name=${k}]`, z);

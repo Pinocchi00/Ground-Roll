@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { lireDes, plusGros, points, proposerGarde } from '../src/core/camp.ts';
-import { effets, modele, MODELES, NIV_MAX, poidsRarete, RARETES, sansEffet, texteCarte, tirerCartes, valeur, VIES_IMMORTEL, type Cle } from '../src/core/cartes.ts';
+import { complement, effets, modele, MODELES, NIV_MAX, poidsRarete, RARETES, sansEffet, texteCarte, tirerCartes, valeur, VIES_IMMORTEL, type Cle } from '../src/core/cartes.ts';
 import { chances, combattre, suivre, type Combattant, type Cote, type Position } from '../src/core/combat.ts';
 import { COULEURS, ORGS, STATS, STYLES } from '../src/core/donnees.ts';
 
@@ -71,7 +71,9 @@ describe('les cartes', () => {
         expect(JSON.stringify(effets([{ id: m.id, niv }])), m.id).not.toBe(JSON.stringify(sansEffet()));
         expect(texteCarte({ id: m.id, niv })).not.toMatch(/undefined|NaN/);
         if (niv > 1) {
-          expect(Math.abs(valeur({ id: m.id, niv })), m.id).toBeGreaterThan(Math.abs(valeur({ id: m.id, niv: niv - 1 })));
+          // Chaque niveau apporte quelque chose : la règle grandit, ou ce qu'elle ne peut plus donner passe à toutes les stats.
+          const force = (n: number): number => m.u * valeur({ id: m.id, niv: n }) + complement({ id: m.id, niv: n });
+          expect(force(niv), m.id).toBeGreaterThan(force(niv - 1));
           expect(texteCarte({ id: m.id, niv }), m.id).not.toBe(texteCarte({ id: m.id, niv: niv - 1 }));
         }
       }
@@ -194,6 +196,6 @@ describe('le combat', () => {
 
 it('huit statistiques, huit couleurs différentes, des styles et des organisations qui tiennent debout', () => {
   expect(new Set(COULEURS).size).toBe(8);
-  for (const s of STYLES) expect(new Set([...s.fort, ...s.faible]).size).toBe(4);
+  for (const s of STYLES) expect(new Set([...s.fort, ...s.faible]).size, s.nom).toBe(s.id === 'mma' ? 0 : 4);
   for (let i = 1; i < ORGS.length; i++) { expect(ORGS[i].bas).toBeGreaterThan(ORGS[i - 1].bas); expect(ORGS[i].bas).toBeLessThanOrEqual(ORGS[i - 1].haut); expect(ORGS[i].bourse).toBeGreaterThan(ORGS[i - 1].bourse); }
 });

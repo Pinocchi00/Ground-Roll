@@ -1,4 +1,4 @@
-import { modele, pleine } from './cartes.ts';
+import { pleine, rarete } from './cartes.ts';
 import { PLACES, SOMMET } from './donnees.ts';
 import { COACH_MAX, nbDes, pro, victoires, type Depart, type Ligne, type Partie } from './partie.ts';
 
@@ -6,7 +6,7 @@ import { COACH_MAX, nbDes, pro, victoires, type Depart, type Ligne, type Partie 
 export interface Succes { id: string; nom: string; texte: string; ok: (p: Partie) => boolean }
 
 const gagnes = (p: Partie): Ligne[] => p.carriere.filter((l) => l.issue === 'V');
-const cartes = (p: Partie): number[] => [...p.main, ...p.reserve].map((c) => modele(c.id).rar);
+const cartes = (p: Partie): number[] => [...p.main, ...p.reserve].map(rarete);
 const revanche = (p: Partie): boolean => p.carriere.some((l, i) => l.issue === 'V' && p.carriere.slice(0, i).some((x) => x.issue === 'D' && x.identite.nom === l.identite.nom && x.identite.prenom === l.identite.prenom));
 const invaincu = (p: Partie, n: number): boolean => { const l = pro(p).slice(0, n); return l.length === n && l.every((x) => x.issue === 'V'); };
 
@@ -28,7 +28,7 @@ export const SUCCES: readonly Succes[] = [
   { id: 'gains', nom: 'Gros contrat', texte: 'Gagner 100 000 € dans une carrière', ok: (p) => p.totaux.gains >= 100_000 },
   { id: 'defense', nom: 'Elle reste là', texte: 'Défendre une ceinture', ok: (p) => p.totaux.defenses > 0 },
   { id: 'legendaire', nom: 'Légendaire', texte: 'Avoir une carte légendaire', ok: (p) => cartes(p).some((r) => r >= 4) },
-  { id: 'maximum', nom: 'Au maximum', texte: 'Monter une carte au niveau 5', ok: (p) => [...p.main, ...p.reserve].some((c) => modele(c.id).max === 5 && pleine(c)) },
+  { id: 'maximum', nom: 'Au maximum', texte: 'Monter une carte à son niveau maximum', ok: (p) => [...p.main, ...p.reserve].some(pleine) },
   { id: 'serie10', nom: 'Dix de suite', texte: '10 victoires d’affilée', ok: (p) => p.totaux.serie >= 10 },
   { id: 'niv100', nom: 'Niveau 100', texte: 'Atteindre le niveau 100', ok: (p) => p.niveauMax >= 100 },
   { id: 'trois', nom: 'Collection', texte: '3 ceintures dans une carrière', ok: (p) => p.ceintures.length >= 3 },

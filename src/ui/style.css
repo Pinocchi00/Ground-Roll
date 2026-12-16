@@ -256,6 +256,15 @@ b.d{color:#FF7465}
 .carte-i>b{font:800 25px/.84 var(--titre);text-transform:uppercase}
 .carte-t{font-size:14px;line-height:1.12;flex:1}
 .carte-t b,.vc>p b{font-weight:700;color:color-mix(in srgb,var(--s) 72%,#fff)}
+.carte-f{position:absolute;top:5px;left:5px;background:var(--noir);color:var(--blanc);font:700 11px/1 var(--titre);letter-spacing:.04em;text-transform:uppercase;padding:3px 5px 2px;z-index:1}
+.vc .carte-f{font-size:13px}
+.passifs{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.passif{display:flex;align-items:center;gap:10px;line-height:1.1}
+.passif i{width:16px;height:16px;flex:none;background:var(--k)}
+.passif b{color:var(--k)}
+.passif small{display:block;color:var(--gris);margin-top:3px}
+.suite.passif-g{background:var(--noir2);color:var(--blanc);border-left:6px solid var(--k);font:600 17px/1.25 var(--texte);text-transform:none;text-align:left;display:block}
+.suite.passif-g b{color:var(--k)}
 .carte-b{position:absolute;left:0;right:0;bottom:0;background:var(--k);color:var(--noir);font:800 17px/1 var(--titre);text-align:center;text-transform:uppercase;padding:7px 4px 4px;white-space:nowrap}
 /* Le niveau : une barre par niveau, pleine quand il est atteint */
 .carte-n{display:flex;gap:2px;margin:-5px -8px 1px;background:var(--noir);padding:3px 4px 2px;border:solid var(--k);border-width:3px 0 0}
@@ -283,6 +292,7 @@ button.carte:active{transform:translateY(-6px)}
 .vc .carte-t{font-size:17px}
 .vc .carte-b{font-size:21px}
 .vc .carte-i{min-height:316px;--bande:40px}
+.vc-n{display:block;color:var(--gris);font-size:13px;margin-top:5px}
 .vc>p{text-wrap:balance;align-self:stretch;background:var(--noir);text-align:center;font-size:16px;padding:9px 14px}
 .vc>p>b:first-child{font:800 20px/1 var(--titre);text-transform:uppercase;color:var(--moi);margin-right:8px}
 .vc-a{align-self:stretch;display:grid;grid-template-columns:1fr 1fr;gap:7px}

@@ -1,4 +1,4 @@
-import { modele, RARETES, type Carte } from '../core/cartes.ts';
+import { modele, RARETES, rarete, type Carte } from '../core/cartes.ts';
 import { $, $$, anime, bouton, carte, confettis, rebond, vibrer } from './commun.ts';
 import { embleme } from './icones.ts';
 import { reglages } from './reglages.ts';
@@ -8,7 +8,7 @@ import { filCourant } from './temps.ts';
 /** Les cartes proposées, face cachée. Une carte que tu as déjà montre le niveau qu'elle prendrait. */
 export const htmlChoix = (ids: readonly string[], deck: readonly Carte[]): string => `<div class="choix n${ids.length}">${ids.map((id, k) => {
   const deja = deck.find((c) => c.id === id);
-  return `<div class="cel" style="--k:${RARETES[modele(id).rar].couleur}">${carte({ id, niv: deja ? deja.niv + 1 : 1 }, { attr: `data-a="elire" data-i="${k}" aria-pressed="false"`, tag: deja ? `Niveau ${deja.niv} → ${deja.niv + 1}` : '' })}<span class="dos" aria-hidden="true"><span>${embleme(60)}</span></span></div>`;
+  return `<div class="cel" style="--k:${RARETES[deja ? rarete(deja) : modele(id).rar].couleur}">${carte(deja ? { ...deja, niv: deja.niv + 1 } : { id, niv: 1 }, { attr: `data-a="elire" data-i="${k}" aria-pressed="false"`, tag: deja ? `Niveau ${deja.niv} → ${deja.niv + 1}` : '' })}<span class="dos" aria-hidden="true"><span>${embleme(60)}</span></span></div>`;
 }).join('')}</div>`;
 /** Le bouton du bas : éteint tant qu'aucune carte n'est devant. */
 export const boutonChoix = (): string => bouton('Touche une carte', 'data-a="valider" disabled', 'jaune');

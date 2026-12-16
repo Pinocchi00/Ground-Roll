@@ -1,4 +1,6 @@
 import { AGE_FIN, ORGS } from '../core/donnees.ts';
+import { RARETES } from '../core/cartes.ts';
+import { modelePassif, textePassif } from '../core/passifs.ts';
 import { derniers, niveauDe, orgDe, palmares, pro, type Partie, type Suite } from '../core/partie.ts';
 import { centre, $, $$, anime, app, argent, arrivee, badge, bilan, bloc, bouton, claquer, compter, confettis, ecouter, entete, esc, largeur, marques, taille, texteRang, vibrer } from './commun.ts';
 import { ceintureOr } from './ceinture.ts';
@@ -44,6 +46,7 @@ export function ecranResultat(p: Partie, suite: (carte: string | null) => void):
       <span class="v-com"><b>${r.methode}</b>${aux ? r.detail : `${r.detail}, round ${r.round} à ${min(r.sec)}`}</span></div>
       <div class="v-qui">${entreDeux(p.identite.nom, b.moi, 'moi')}${entreDeux(a.identite.nom, niveauDe(a), 'lui')}</div></div>
     ${quoi ? `<div class="suite ${quoi[0]}">${quoi[1]}</div>` : ''}
+    ${b.passif ? `<div class="suite passif-g" style="--k:${RARETES[b.passif.rar].couleur}">Passif gagné : <b>${modelePassif(b.passif.id).nom}</b>, ${RARETES[b.passif.rar].nom.toLowerCase()}. ${textePassif(b.passif)}, pour toute ta carrière.</div>` : ''}
     ${b.choix.length ? `<div class="tt"><h2>Choisis une carte</h2></div>${htmlChoix(b.choix, [...p.main, ...p.reserve])}` : ''}
     <div class="bilans arrive">
       <span><small>${pro(p).length ? 'Palmarès pro' : 'Amateur'}</small><b>${bilan(p)}</b>${marques(derniers(p).slice(0, 5))}</span>

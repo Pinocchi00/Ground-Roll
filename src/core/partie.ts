@@ -1,10 +1,11 @@
 import { lireDes, plusGros, proposerGarde, type Gain } from './camp.ts';
-import { bonusDeck, CHAINE_MAX, ECHO_MAX, effets, LIMITE_MAX, modele, pleine, poidsRarete, RARETES, SERIE_MAX, tirerCartes, type Carte, type Cle, type Effets, type Famille, type Rarete } from './cartes.ts';
+import { bonusDeck, CHAINE_MAX, ECHO_MAX, effets, evoluable, LIMITE_MAX, modele, MODELES, NIV_MAX, pleine, POIDS, poidsRarete, RARETES, rarete, SERIE_MAX, tirerCartes, type Carte, type Cle, type Effets, type Famille, type Modele, type Rarete } from './cartes.ts';
 import { chances, chancesParMorceaux, combattre, type Chiffres, type Combattant, type Resultat } from './combat.ts';
 import {
-  AGE_DECLIN, AGE_DEPART, AGE_FIN, COMBATS_PAR_AN, COUT_DEFAITE, DEFAITES_FIN, DEFAITES_RENVOI, DES_MAX, moyenne, NB_DES, NIVEAU_DEPART, NON_CLASSE, ORGS, PLACES, RANG_TITRE, RELANCES, SANS_CONTRAT, SOMMET, style, STYLES, VICTOIRES_AMATEUR, type Org, type Stats,
+  AGE_DECLIN, AGE_DEPART, AGE_FIN, COMBATS_PAR_AN, COUT_DEFAITE, DEFAITES_FIN, DEFAITES_RENVOI, DES_MAX, moyenne, NB_DES, NIVEAU_DEPART, COURBE_RANG, NON_CLASSE, ORGS, PLACES, poidsDes, POINGS, RANG_TITRE, RELANCES, SANS_CONTRAT, SOMMET, style, STYLES, VICTOIRES_AMATEUR, type Org, type Stats,
 } from './donnees.ts';
 import { PAYS, SURNOMS } from './noms.ts';
+import { ajouterPassifs, partsPassifs, tirerPassif, type Passif } from './passifs.ts';
 import { choisir, entier, entre, tirer, tirerPoids, type Hasard } from './rng.ts';
 
 export interface Identite { prenom: string; nom: string; surnom: string; pays: string; style: string }
@@ -27,6 +28,8 @@ export type Suite = 'aucune' | 'signature' | 'contrats' | 'ceinture' | 'renvoi' 
 export interface Bilan {
   adversaire: Adversaire; resultat: Resultat; victoire: boolean; bourse: number; prime: number; interets: number;
   rang: [number, number]; suite: Suite; choix: string[]; moi: number; jackpot: number; dernier: boolean;
+  /** Le passif gagné sur ce combat, déjà ajouté. */
+  passif: Passif | null;
 }
 export type Phase = 'carriere' | 'camp' | 'combat' | 'resultat' | 'offres' | 'fin';
 /** `pose` : le premier lancer a été montré. */
@@ -37,7 +40,9 @@ export interface Contrat { clause: Clause; force: 0 | 1 | 2 }
 export interface Totaux { lances: number; touches: number; knockdowns: number; amenees: number; soumissions: number; gains: number; serie: number; defenses: number }
 
 export interface Partie {
-  version: 4; h: Hasard; identite: Identite; stats: Stats; coachs: number[];
+  version: 5; h: Hasard; identite: Identite; stats: Stats; coachs: number[];
+  /** Les traits gagnés sur les gros combats : ils s'ajoutent sans limite. */
+  passifs: Passif[];
   main: Carte[]; reserve: Carte[]; argent: number;
   org: number; rang: number; champion: boolean; victoiresOrg: number; defenses: number; contrat: Contrat;
   ceintures: number[]; carriere: Ligne[]; totaux: Totaux;
@@ -75,19 +80,43 @@ export const age = (p: Partie): number => AGE_DEPART + Math.floor(temps(p) / COM
 export const dernierCombat = (p: Partie): boolean => temps(p) >= DUREE - 1;
 /** Vrai si la prochaine défaite fait perdre le contrat. */
 export const menaceRenvoi = (p: Partie): boolean => defaitesDeSuite(p) === DEFAITES_RENVOI - 1 && p.org > 0;
-export const mesEffets = (p: Partie): Effets => effets(p.main);
+/**
+ * Chaque entraîneur apprend aussi un geste : plus il a de niveaux, plus le geste porte.
+ * Poings : les séries ; jambes : l'usure ; clinch : les genoux ; lutte : les projections ; sol : le marteau ;
+ * esquive : la lecture ; menton : la rage ; cardio : la récupération.
+ */
+export const COACH_GESTES: readonly Cle[] = ['lourde', 'jambes', 'genou', 'slam', 'marteau', 'esquive', 'roc', 'glace'];
+/** Ce qu'un niveau d'entraîneur donne à son geste, en part de niveau. */
+export const COACH_FORCE = 0.008;
+const modeleGeste = (stat: number): Modele => MODELES.find((m) => m.cle === COACH_GESTES[stat])!;
+/** La valeur du geste, sans dépasser le plafond de la carte qui a la même règle. */
+export const gesteCoach = (stat: number, niv: number): number => {
+  const m = modeleGeste(stat), v = Math.min(m.cap, (COACH_FORCE * niv) / POIDS[m.cle]!);
+  return v >= 1 ? Math.round(v) : Math.round(v * 1000) / 1000;
+};
+/**
+ * Tes effets : les cartes, les gestes des entraîneurs, les passifs. Une règle ne dépasse jamais le plafond de sa carte,
+ * au-delà de quoi elle ne sert plus en combat : ce qui déborde passe à toutes les stats, comme pour une carte.
+ */
+export function mesEffets(p: Partie): Effets {
+  const e = effets(p.main);
+  p.coachs.forEach((n, i) => {
+    if (!n) return;
+    const m = modeleGeste(i), k = gesteCoach(i, n);
+    let reste = COACH_FORCE * n - k * m.u;
+    e[m.cle] += k;
+    if (e[m.cle] > m.cap) { reste += (e[m.cle] - m.cap) * m.u; e[m.cle] = m.cap; }
+    if (reste > 0.002) e.evol += reste;
+  });
+  return ajouterPassifs(e, p.passifs);
+}
+/** Les statistiques que les passifs renforcent, une à une. */
+export const avecPassifs = (p: Partie, stats: Stats): Stats => { const t = partsPassifs(p.passifs); return stats.map((x, i) => x * (1 + t[i])); };
 export const rounds = (p: Partie, a: Adversaire): number => (a.genre === 'titre' || a.genre === 'defense' || a.genre === 'principal' || orgDe(p).regle === 'longs' ? 5 : 3);
 export const adversaire = (p: Partie): Adversaire => p.offres[p.choisi];
 /** Le rang qui ouvre le combat de ceinture : le top 5, ou mieux si le contrat le dit. */
 export const rangTitre = (p: Partie): number => (p.contrat.clause === 'titre' ? [RANG_TITRE, 8, 11][p.contrat.force] : RANG_TITRE);
 
-/** Ce que pèse chaque effet de combat, en part de niveau et par unité : mesuré par tools/equilibre.ts. */
-const POIDS: Partial<Record<Cle, number>> = {
-  lourde: 0.0032, tibias: 0.0030, genou: 0.0025, slam: 0.0022, etau: 0.00068, esquive: 0.0034, cou: 0.037, souffle: 0.31, debut: 0.43, glace: 0.0063,
-  unedeux: 0.047, colle: 0.027, faucheur: 0.00022, apnee: 0.034, releve: 0.011, contre: 0.035, serrure: 0.015, corps: 0.22, bulldozer: 0.061,
-  toile: 0.026, pivot: 0.023, roc: 0.36, fin: 0.23, jambes: 0.014, defense: 0.077, garde: 0.029, soin: 0.0019, marteau: 0.013, coudes: 0.013,
-  boa: 0.047, foudre: 0.00083, blesse: 0.16, knockdown: 0.024, eclair: 0.0042, altitude: 0.13, mur: 0.16, miracle: 0.0012, vies: 0.26,
-};
 /** Les cartes qui se déclenchent, et ce qu'elles pèsent seules : « La machine » les répète, « Réaction en chaîne » les compte. */
 const DECLENCHEURS: readonly (keyof typeof POIDS)[] = ['lourde', 'tibias', 'genou', 'slam', 'etau', 'esquive', 'glace', 'faucheur', 'eclair', 'foudre', 'soin'];
 /** Combien de déclenchements un combat compte en moyenne, par carte qui se déclenche : mesuré sur des combats de trois rounds. */
@@ -108,21 +137,21 @@ const elan = (p: Partie, e: Effets): number =>
   bonusDeck(e) + e.serie * Math.min(SERIE_MAX, victoiresDeSuite(p))
   + (e.limite ? e.limite * Math.min(LIMITE_MAX, finitions(p)) : 0) + e.ceintures * p.ceintures.length;
 /** Tes statistiques telles qu'elles comptent dans la cage, cartes comprises. */
-export function statsVues(p: Partie, stats: Stats = p.stats): Stats { const t = elan(p, mesEffets(p)); return stats.map((x) => Math.round(x * (1 + t))); }
+export function statsVues(p: Partie, stats: Stats = p.stats): Stats { const t = elan(p, mesEffets(p)); return avecPassifs(p, stats).map((x) => Math.round(x * (1 + t))); }
 /** Ton niveau, cartes comprises. C'est le même chiffre que celui des adversaires : à niveau égal, une chance sur deux. */
 export function monNiveau(p: Partie, stats: Stats = p.stats): number {
   const e = mesEffets(p);
   let k = 1 + elan(p, e);
   for (const c of Object.keys(POIDS) as (keyof typeof POIDS)[]) k += POIDS[c]! * e[c];
   k += machine(e) + chaine(e);
-  return Math.round(moyenne(stats) * k);
+  return Math.round(moyenne(avecPassifs(p, stats)) * k);
 }
 export const niveauDe = (a: Adversaire): number => Math.round(moyenne(a.stats));
 /** Toi, face à cet adversaire-là : les cartes qui dépendent du combat sont appliquées ici. */
 export function moi(p: Partie, a: Adversaire, stats: Stats = p.stats): Combattant {
   const e = mesEffets(p);
   e.tout = elan(p, e) + (a.genre === 'titre' || a.genre === 'defense' ? e.titre : 0) + (niveauDe(a) > monNiveau(p, stats) ? e.fort : 0);
-  return { stats, effets: e };
+  return { stats: avecPassifs(p, stats), effets: e };
 }
 const VIDE = effets([]);
 export const lui = (a: Adversaire): Combattant => ({ stats: a.stats, effets: VIDE });
@@ -130,7 +159,11 @@ export const lui = (a: Adversaire): Combattant => ({ stats: a.stats, effets: VID
 export const chancesContre = (p: Partie, a: Adversaire, stats: Stats = p.stats, n = 300): number => chances(moi(p, a, stats), lui(a), rounds(p, a), n);
 /** Le même calcul, par petits morceaux. */
 export const compterVictoires = (p: Partie, a: Adversaire, stats: Stats): Generator<undefined, number> => chancesParMorceaux(moi(p, a, stats), lui(a), rounds(p, a));
-export const niveauDuRang = (org: number, rang: number): number => ORGS[org].bas + ((ORGS[org].haut - ORGS[org].bas) * (NON_CLASSE - rang)) / NON_CLASSE;
+/**
+ * Le niveau d'un rang : de plus en plus serré vers le haut. Du dernier classé au dixième, ça monte doucement ;
+ * du cinquième au champion, très vite, comme dans la vraie vie.
+ */
+export const niveauDuRang = (org: number, rang: number): number => { const { bas, haut } = ORGS[org], t = (NON_CLASSE - rang) / NON_CLASSE; return bas * (haut / bas) ** (t ** COURBE_RANG); };
 
 // ---- Création ----
 export function tirerIdentite(h: Hasard): Identite {
@@ -148,20 +181,39 @@ export function statsDe(h: Hasard, id: string, niv: number, part = 0.26, bruit =
 export type Depart = 'rien' | 'pecule' | 'carte' | 'coach' | 'talent' | 'epique';
 export function nouvellePartie(graine: number, identite: Identite, depart: Depart = 'rien'): Partie {
   const p: Partie = {
-    version: 4, h: { s: graine | 0 }, identite, stats: statsDe({ s: 1 }, identite.style, NIVEAU_DEPART, 0.3, 0), coachs: [0, 0, 0, 0, 0, 0, 0, 0],
-    main: [], reserve: [], argent: 0, org: 0, rang: NON_CLASSE, champion: false, victoiresOrg: 0, defenses: 0, contrat: { clause: 'prime', force: 0 },
+    version: 5, h: { s: graine | 0 }, identite, stats: statsDe({ s: 1 }, identite.style, NIVEAU_DEPART, 0.3, 0), coachs: [0, 0, 0, 0, 0, 0, 0, 0],
+    passifs: [], main: [], reserve: [], argent: 0, org: 0, rang: NON_CLASSE, champion: false, victoiresOrg: 0, defenses: 0, contrat: { clause: 'prime', force: 0 },
     ceintures: [], carriere: [], totaux: { lances: 0, touches: 0, knockdowns: 0, amenees: 0, soumissions: 0, gains: 0, serie: 0, defenses: 0 }, succes: [],
     liste: [], bourreau: null, phase: 'carriere', offres: [], choisi: -1, camp: null, bilan: null, niveauMax: NIVEAU_DEPART, contrats: [], attente: 0, rayon: [], tirage: null,
   };
   if (depart === 'pecule') p.argent = 2500;
   if (depart === 'carte') p.main.push({ id: tirerCartes(p.h, 1, [0, 0, 1, 0, 0, 0], [])[0], niv: 1 });
-  if (depart === 'coach') p.coachs[style(identite.style).fort[0]] = 2;
+  if (depart === 'coach') p.coachs[style(identite.style).fort[0] ?? POINGS] = 2;
   if (depart === 'talent') p.stats = p.stats.map((x) => x + 2);
   if (depart === 'epique') p.main.push({ id: tirerCartes(p.h, 1, [0, 0, 0, 1, 0, 0], [])[0], niv: 1 });
   p.niveauMax = monNiveau(p);
   peupler(p);
   proposer(p);
   return p;
+}
+
+/**
+ * Une carrière sauvée sous une version précédente, remise aux règles du jour ; `null` si elle est trop ancienne.
+ * Version 4 : les cartes avaient cinq niveaux (ramenés à trois), pas de passifs, et la Bagarre est devenue le MMA.
+ */
+export function migrer(x: unknown): Partie | null {
+  const p = x as (Omit<Partie, 'version' | 'passifs'> & { version: number; passifs?: Passif[] }) | null;
+  if (!p || (p.version !== 4 && p.version !== 5)) return null;
+  if (p.version === 4) {
+    for (const c of [...p.main, ...p.reserve]) c.niv = Math.min(c.niv, NIV_MAX);
+    if (p.tirage) p.tirage.choix = p.tirage.choix.filter((id) => modele(id));
+    p.main = p.main.filter((c) => modele(c.id));
+    p.reserve = p.reserve.filter((c) => modele(c.id));
+    p.passifs = [];
+    if (p.bilan) p.bilan.passif = null;
+    p.version = 5;
+  }
+  return p as Partie;
 }
 
 // ---- Le classement ----
@@ -212,6 +264,12 @@ export const bourseDe = (p: Partie, a: Adversaire): number => arrondir(a.bourse 
 export const rangApres = (p: Partie, a: Adversaire): number => (a.genre === 'titre' || p.champion ? 0 : p.org === 0 ? NON_CLASSE : Math.max(1, Math.min(p.rang - 1, a.rang)));
 /** Le champion se mérite : être assez haut au classement, et sortir d'une victoire. */
 export const titreOuvert = (p: Partie): boolean => p.org > 0 && !p.champion && p.rang <= rangTitre(p) && defaitesDeSuite(p) === 0;
+/** Le rang classé (1 à 15) dont le combattant a le niveau le plus proche de `niv`. */
+function rangAuNiveau(p: Partie, niv: number): number {
+  let best = NON_CLASSE, ecart = Infinity;
+  for (let i = 1; i < p.liste.length; i++) { const d = Math.abs(moyenne(p.liste[i].stats) - niv); if (d < ecart) { ecart = d; best = i; } }
+  return best;
+}
 export function proposer(p: Partie): void {
   const h = p.h, r = p.rang, rangs = classement(p), l: Adversaire[] = [], pris = new Set<number>([r]);
   const carte = (rang: number, genre: Genre, butin: Butin): Adversaire => ({ ...structuredClone(rangs[rang]!), rang, genre, bourse: bourse(p, rang, genre), butin });
@@ -233,9 +291,11 @@ export function proposer(p: Partie): void {
   else if (p.org === 0) { inviter(NON_CLASSE - 1, 'normal', 0, -1); inviter(9, 'normal', 1, 0); inviter(3, 'normal', 2, 1); }
   else {
     // Le sûr, juste derrière toi ; le voisin du dessus, ou celui qui t'a battu ; et le gros coup, ou la ceinture.
+    // Trop fort pour ton rang, on te propose plus haut : celui qui a ton niveau, même loin devant. On ne marche pas sur les adversaires.
+    const vise = Math.min(r - 5, rangAuNiveau(p, monNiveau(p) * 1.05));
     inviter(r + 2, 'normal', 0, -1);
-    if (bourreau && bourreau > 0 && !pris.has(bourreau)) inviter(bourreau, 'revanche', 2, 0); else inviter(r - 2, 'normal', 1, 0);
-    if (titreOuvert(p)) inviter(0, 'titre', 2, 1); else inviter(r - 5, 'normal', 2, 1);
+    if (bourreau && bourreau > 0 && !pris.has(bourreau)) inviter(bourreau, 'revanche', 2, 0); else inviter(Math.min(r - 2, Math.round((r + vise) / 2)), 'normal', 1, 0);
+    if (titreOuvert(p)) inviter(0, 'titre', 2, 1); else inviter(vise, 'normal', 2, 1);
   }
   // Le combat principal de la soirée : cinq rounds, mieux payé. Jamais le plus facile, et seulement là où les autres en font trois.
   const i = 1 + entier(h, 2);
@@ -248,7 +308,9 @@ export function proposer(p: Partie): void {
 // ---- Le camp ----
 export const nbDes = (p: Partie): number => Math.min(DES_MAX, NB_DES + mesEffets(p).des);
 export const nbRelances = (p: Partie): number => RELANCES + mesEffets(p).relances + (orgDe(p).regle === 'relance' ? 1 : 0);
-const lancer = (p: Partie, n: number): number[] => Array.from({ length: n }, () => entier(p.h, 8));
+/** Une face : plus souvent celles que ton style travaille. */
+const face = (p: Partie): number => tirerPoids(p.h, poidsDes(p.identite.style));
+const lancer = (p: Partie, n: number): number[] => Array.from({ length: n }, () => face(p));
 export function choisirAdversaire(p: Partie, i: number): void {
   if (p.phase !== 'carriere' || p.tirage || !p.offres[i]) return;
   p.choisi = i;
@@ -269,7 +331,7 @@ export function relancer(p: Partie): boolean {
     c.payees++;
   }
   const libres = c.des.map((_, i) => i).filter((i) => !c.garde[i]);
-  c.des = c.des.map((f, i) => (c.garde[i] ? f : entier(p.h, 8)));
+  c.des = c.des.map((f, i) => (c.garde[i] ? f : face(p)));
   // Les dés pipés vont là où il y a déjà du monde.
   const but = plusGros(c.des, c.garde);
   for (const i of libres.slice(0, mesEffets(p).pipe)) c.des[i] = but;
@@ -306,8 +368,14 @@ export const statsApresCamp = (p: Partie): Stats => appliquer(p.stats, gainsCamp
 // ---- Le combat et ses suites ----
 const cartesEnTout = (p: Partie): Carte[] => [...p.main, ...p.reserve];
 /** La rareté garantie par un combat. */
-export const butinMin = (p: Partie, b: Butin): Rarete => (orgDe(p).regle === 'epiques' ? 3 : Math.min(3, b + (p.org >= 5 ? 1 : 0))) as Rarete;
-const poidsButin = (p: Partie, b: Butin): number[] => poidsRarete(0.2 + 0.3 * p.org + 0.5 * b, butinMin(p, b));
+export const butinMin = (p: Partie, b: Butin): Rarete => (orgDe(p).regle === 'epiques' ? 3 : b) as Rarete;
+/** La qualité des cartes : elle monte doucement avec l'organisation et la difficulté du combat. */
+export const qualite = (p: Partie, plus = 0): number => 0.2 + 0.22 * p.org + plus;
+/** Une ceinture gagnée offre de plus belles cartes : c'est le moment d'une carrière. */
+const poidsButin = (p: Partie, a: Adversaire): number[] => poidsRarete(qualite(p, 0.35 * a.butin + (a.genre === 'titre' ? 0.8 : 0)), butinMin(p, a.butin));
+/** Les passifs tombent sur les gros combats : la ceinture surtout, puis ses défenses, le combat principal et la revanche. */
+export const CHANCE_PASSIF: Record<Genre, number> = { normal: 0, titre: 0.4, defense: 0.15, principal: 0.1, revanche: 0.1 };
+const QUALITE_PASSIF = 0.5;
 /** Finir avant la limite rapporte une part de la bourse en plus. */
 export const PRIME = 0.3;
 /** Tout est décidé et sauvé ici : fermer le jeu pendant le combat ne change pas son résultat. */
@@ -338,10 +406,10 @@ export function monterDansLaCage(p: Partie): void {
     else if (a.genre === 'titre') { p.champion = true; p.rang = 0; p.defenses = 0; suite = 'ceinture'; if (!p.ceintures.includes(p.org)) p.ceintures.push(p.org); }
     else if (p.org === 0) { if (p.victoiresOrg >= VICTOIRES_AMATEUR) suite = 'signature'; }
     else p.rang = apres;
-    // Deux victoires de suite, et les organisations du dessus appellent : la ceinture à la taille, ou dès que tu es trop fort pour la tienne.
-    // Après un refus, elles laissent passer deux autres victoires.
-    const remarque = p.champion || monNiveau(p) > ORGS[p.org].haut;
-    if (suite === 'aucune' && p.org > 0 && remarque && p.attente >= 2 && victoiresDeSuite(p) >= 2 && recruteurs(p).length) suite = 'contrats';
+    // Les organisations du dessus appellent : après deux victoires de suite avec la ceinture à la taille,
+    // et dès la première si tu es déjà plus fort que leur champion. Après un refus, elles laissent passer deux autres victoires.
+    const trop = monNiveau(p) > ORGS[p.org].haut, attendu = trop ? 1 : 2;
+    if (suite === 'aucune' && p.org > 0 && (p.champion || trop) && p.attente >= attendu && victoiresDeSuite(p) >= attendu && recruteurs(p).length) suite = 'contrats';
   } else {
     if (p.champion) {
       p.champion = false; p.rang = 1; suite = 'perdue';
@@ -355,9 +423,11 @@ export function monterDansLaCage(p: Partie): void {
     if (!titre && tirer(p.h) < 0.5) p.bourreau = a.identite;
   }
   autresCombats(p, rival);
+  const passif = victoire && tirer(p.h) < CHANCE_PASSIF[a.genre] ? tirerPassif(p.h, QUALITE_PASSIF + 0.3 * p.org) : null;
+  if (passif) p.passifs.push(passif);
   p.bilan = {
-    adversaire: a, resultat: r, victoire, bourse: gain, prime, interets, suite, rang: [avant, p.champion ? 0 : p.rang], moi: niv, jackpot, dernier,
-    choix: victoire && !dernier ? tirerCartes(p.h, org.regle === 'choix' ? 4 : 3, poidsButin(p, a.butin), cartesEnTout(p)) : [],
+    adversaire: a, resultat: r, victoire, bourse: gain, prime, interets, suite, rang: [avant, p.champion ? 0 : p.rang], moi: niv, jackpot, dernier, passif,
+    choix: victoire && !dernier ? tirerCartes(p.h, org.regle === 'choix' ? 4 : 3, poidsButin(p, a), cartesEnTout(p)) : [],
   };
   p.phase = 'combat';
 }
@@ -441,6 +511,8 @@ export function signer(p: Partie, org: number, clause: Clause): void {
 export function rester(p: Partie): void {
   if (p.phase !== 'offres' || !p.org) return;
   p.contrats = [];
+  // Deux victoires de calme, même pour qui est trop fort : elles n'appellent alors qu'après une victoire.
+  p.attente = monNiveau(p) > ORGS[p.org].haut ? -1 : 0;
   p.phase = 'carriere';
   proposer(p);
 }
@@ -461,44 +533,46 @@ export function payerCoach(p: Partie, stat: number): boolean {
 }
 /** Libère une place dans la salle. Ce que l'entraîneur a coûté est perdu. */
 export function renvoyerCoach(p: Partie, stat: number): void { p.coachs[stat] = 0; }
-/** Un pack montre plusieurs cartes ; on en garde une. `prix` : en nombre de bourses de ton organisation. `sure` : au moins une de cette rareté. */
+/**
+ * Un pack montre plusieurs cartes ; on en garde une. `prix` : en nombre de bourses de ton organisation.
+ * `sure` : une place est toujours de cette rareté, exactement ; les autres suivent les taux du pack, sans descendre sous `min`.
+ */
 export interface Pack { id: string; nom: string; prix: number; choix: number; plus: number; min: Rarete; fam?: Famille; sure?: Rarete; couleur: string }
 export const PACKS: readonly Pack[] = [
-  { id: 'club', nom: 'Club', prix: 0.9, choix: 2, plus: 0.2, min: 0, couleur: '#EE7A22' },
-  { id: 'pro', nom: 'Pro', prix: 2.2, choix: 3, plus: 0.8, min: 2, couleur: '#3B82E6' },
-  { id: 'champion', nom: 'Champion', prix: 6, choix: 3, plus: 1.4, min: 3, sure: 4, couleur: '#F0B220' },
+  { id: 'club', nom: 'Club', prix: 0.9, choix: 2, plus: 0, min: 0, couleur: '#EE7A22' },
+  { id: 'pro', nom: 'Pro', prix: 2.2, choix: 3, plus: 0.3, min: 1, sure: 2, couleur: '#3B82E6' },
+  { id: 'champion', nom: 'Champion', prix: 6, choix: 3, plus: 0.6, min: 2, sure: 3, couleur: '#F0B220' },
 ];
 /** Ceux-là changent après chaque combat. */
 export const RAYON: readonly Pack[] = [
-  { id: 'frappe', nom: 'Frappe', prix: 1.6, choix: 3, plus: 0.6, min: 1, fam: 'Frappe', couleur: '#E23A2B' },
-  { id: 'sol', nom: 'Sol', prix: 1.6, choix: 3, plus: 0.6, min: 1, fam: 'Sol', couleur: '#22A88C' },
-  { id: 'physique', nom: 'Physique', prix: 1.6, choix: 3, plus: 0.6, min: 1, fam: 'Physique', couleur: '#8B52E8' },
-  { id: 'camp', nom: 'Camp', prix: 1.8, choix: 3, plus: 0.6, min: 1, fam: 'Camp', couleur: '#3DBE6A' },
-  { id: 'affaires', nom: 'Affaires', prix: 1.2, choix: 3, plus: 0.6, min: 0, fam: 'Affaires', couleur: '#8FA3B5' },
-  { id: 'large', nom: 'Grand choix', prix: 2, choix: 5, plus: 0.4, min: 1, couleur: '#E84B8F' },
-  { id: 'mystere', nom: 'Mystère', prix: 1.5, choix: 1, plus: 2, min: 0, couleur: '#1FB2D6' },
-  { id: 'mythe', nom: 'Mythique', prix: 14, choix: 2, plus: 3, min: 4, sure: 5, couleur: '#FF5C7A' },
-  { id: 'pantheon', nom: 'Panthéon', prix: 36, choix: 2, plus: 4.5, min: 5, sure: 6, couleur: '#2FE3E0' },
+  { id: 'frappe', nom: 'Frappe', prix: 1.6, choix: 3, plus: 0.3, min: 1, fam: 'Frappe', couleur: '#E23A2B' },
+  { id: 'sol', nom: 'Sol', prix: 1.6, choix: 3, plus: 0.3, min: 1, fam: 'Sol', couleur: '#22A88C' },
+  { id: 'physique', nom: 'Physique', prix: 1.6, choix: 3, plus: 0.3, min: 1, fam: 'Physique', couleur: '#8B52E8' },
+  { id: 'camp', nom: 'Camp', prix: 1.8, choix: 3, plus: 0.3, min: 1, fam: 'Camp', couleur: '#3DBE6A' },
+  { id: 'affaires', nom: 'Affaires', prix: 1.2, choix: 3, plus: 0.3, min: 0, fam: 'Affaires', couleur: '#8FA3B5' },
+  { id: 'large', nom: 'Grand choix', prix: 2, choix: 5, plus: 0.2, min: 1, couleur: '#E84B8F' },
+  { id: 'mystere', nom: 'Mystère', prix: 1.5, choix: 1, plus: 1.2, min: 0, couleur: '#1FB2D6' },
+  { id: 'mythe', nom: 'Mythique', prix: 8, choix: 2, plus: 0.6, min: 3, sure: 5, couleur: '#FF5C7A' },
+  { id: 'pantheon', nom: 'Panthéon', prix: 18, choix: 2, plus: 0.6, min: 3, sure: 6, couleur: '#2FE3E0' },
 ];
 export const pack = (id: string): Pack => [...PACKS, ...RAYON].find((x) => x.id === id)!;
+/** Un pack ne se vend que s'il peut tenir sa promesse : il reste au moins une carte de sa rareté garantie qui n'est pas au maximum. */
+export const packTenable = (p: Partie, x: Pack): boolean => x.sure === undefined || MODELES.some((m) => m.rar === x.sure && (!x.fam || m.fam === x.fam) && !cartesEnTout(p).some((c) => c.id === m.id && pleine(c)));
 function remplirRayon(p: Partie): void {
-  const l = RAYON.filter((x) => (x.id !== 'mythe' || p.org >= 5) && (x.id !== 'pantheon' || p.org >= 7)), pris: string[] = [];
+  const l = RAYON.filter((x) => (x.id !== 'mythe' || p.org >= 2) && (x.id !== 'pantheon' || p.org >= 4)), pris: string[] = [];
   while (pris.length < 3) { const x = choisir(p.h, l).id; if (!pris.includes(x)) pris.push(x); }
   p.rayon = pris;
 }
 export const prixPack = (p: Partie, id: string): number => rabais(p, Math.max(800, orgDe(p).bourse) * pack(id).prix);
-export const poidsPack = (p: Partie, x: Pack): number[] => poidsRarete(0.2 + 0.3 * p.org + x.plus, x.min);
+export const poidsPack = (p: Partie, x: Pack): number[] => poidsRarete(qualite(p, x.plus), x.min);
 /** Paie et ouvre un pack. Le tirage est sauvé : fermer le jeu ne le change pas. */
 export function ouvrirPack(p: Partie, id: string): boolean {
   if (p.phase !== 'carriere' || p.tirage || !(PACKS.some((y) => y.id === id) || p.rayon.includes(id))) return false;
   const x = pack(id), prix = prixPack(p, id);
-  if (p.argent < prix) return false;
-  const tout = cartesEnTout(p), choix = tirerCartes(p.h, x.choix, poidsPack(p, x), tout, x.fam);
+  if (p.argent < prix || !packTenable(p, x)) return false;
+  const tout = cartesEnTout(p), sure = x.sure === undefined ? [] : tirerCartes(p.h, 1, RARETES.map((_, r) => +(r === x.sure)), tout, x.fam);
+  const choix = [...tirerCartes(p.h, x.choix - sure.length, poidsPack(p, x), tout, x.fam, sure), ...sure];
   if (!choix.length) return false;
-  if (x.sure !== undefined && !choix.some((c) => modele(c).rar >= x.sure!)) {
-    const [or] = tirerCartes(p.h, 1, RARETES.map((_, r) => +(r === x.sure)), tout);
-    if (or && modele(or).rar >= x.sure) choix[choix.length - 1] = or;
-  }
   p.argent -= prix;
   p.tirage = { pack: id, choix };
   p.rayon = p.rayon.filter((y) => y !== id);
@@ -520,7 +594,17 @@ export function equiper(p: Partie, reserve: number, place: number): void {
 }
 export function ranger(p: Partie, place: number): void { const [c] = p.main.splice(place, 1); if (c) p.reserve.push(c); }
 /** Le rabais de la salle vaut aussi à la revente : sinon on achèterait des packs pour les revendre plus cher. */
-export const prixVente = (p: Partie, c: Carte): number => rabais(p, Math.max(800, orgDe(p).bourse) * RARETES[modele(c.id).rar].vente * (1 + 0.5 * (c.niv - 1)));
+export const prixVente = (p: Partie, c: Carte): number => rabais(p, Math.max(800, orgDe(p).bourse) * RARETES[rarete(c)].vente * (1 + 0.5 * (c.niv - 1)));
+/** Faire passer une carte au niveau maximum à la rareté du dessus : elle repart au niveau 1, plus forte. Ça se paie, en bourses de ton organisation. */
+export const prixEvolution = (p: Partie, c: Carte): number | null => (evoluable(c) ? rabais(p, Math.max(800, orgDe(p).bourse) * RARETES[rarete(c) + 1].evolution) : null);
+export function evoluer(p: Partie, zone: 'main' | 'reserve', i: number): boolean {
+  const c = p[zone][i], prix = c ? prixEvolution(p, c) : null;
+  if (!c || prix === null || p.argent < prix || p.phase !== 'carriere') return false;
+  p.argent -= prix;
+  c.rar = (rarete(c) + 1) as Rarete;
+  c.niv = 1;
+  return true;
+}
 export function vendre(p: Partie, zone: 'main' | 'reserve', i: number): void { const c = p[zone][i]; if (c) { p.argent += prixVente(p, c); p[zone].splice(i, 1); } }
 export const prixReserve = (p: Partie): number => p.reserve.reduce((n, c) => n + prixVente(p, c), 0);
 export function vendreReserve(p: Partie): void { p.argent += prixReserve(p); p.reserve = []; }

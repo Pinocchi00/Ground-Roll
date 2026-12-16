@@ -1,12 +1,12 @@
 import { POINTS_COACH } from '../core/camp.ts';
-import { MODELES, pleine, RARETES, type Carte } from '../core/cartes.ts';
+import { MODELES, pleine, RARETES, rarete as rareteCarte, type Carte, type Rarete } from '../core/cartes.ts';
 import { AGE_FIN, DEFAITES_FIN, DEFAITES_RENVOI, NB_DES, niveau, ORGS, PLACES, STATS, style, VICTOIRES_AMATEUR } from '../core/donnees.ts';
 import {
   age, bourseDe, butinMin, choisirAdversaire, classement, COACH_MAX, declin, defaitesDeSuite, dernierCombat, derniers, equiper, menaceRenvoi, monNiveau, NB_COACHS, nbDes, nbRelances, niveauDe, orgDe, ouvrirPack, pack, PACKS,
-  payerCoach, poidsPack, prendreCarte, prixCoach, prixPack, prixReserve, prixVente, pro, raccrocher, ranger, rangApres, rangTitre, renvoyerCoach, rounds, statsVues, titreOuvert, vendre, vendreReserve, type Adversaire, type Pack, type Partie, type Rival,
+  COACH_GESTES, evoluer, gesteCoach, packTenable, payerCoach, poidsPack, prendreCarte, prixCoach, prixEvolution, prixPack, prixReserve, prixVente, pro, raccrocher, ranger, rangApres, rangTitre, renvoyerCoach, rounds, statsVues, titreOuvert, vendre, vendreReserve, type Adversaire, type Pack, type Partie, type Rival,
 } from '../core/partie.ts';
 import {
-  $, $$, anime, app, argent, arrivee, badge, bilan, bloc, bouton, carte, claquer, ecouter, effet, entete, esc, fenetre, largeur, marques, nb, pourcent, rarete, rebond, taille, tailleTitre, texteRang, vibrer,
+  $, $$, anime, app, argent, arrivee, badge, bilan, bloc, bouton, carte, claquer, ecouter, effet, entete, esc, fenetre, largeur, marques, nb, passif, pourcent, rarete, rebond, taille, tailleTitre, texteRang, vibrer,
 } from './commun.ts';
 import { Barres } from './barres.ts';
 import { calculerCote, coteConnue } from './cotes.ts';
@@ -140,6 +140,7 @@ export function ecranHub(p: Partie, sauver: () => void, jouer: () => void): void
     return `${moiBandeau()}
       <div class="trou seul arrive"></div>
       <div class="bilans arrive"><span><small>Dés au camp</small><b>${a}${a > NB_DES ? ' ▲' : ''}</b></span><span><small>Relances</small><b>${b}</b></span><span><small>Niveau max</small><b>${Math.max(p.niveauMax, monNiveau(p))}</b></span></div>
+      ${bloc(p.passifs.length ? `<ul class="passifs">${p.passifs.map(passif).join('')}</ul>` : '<p class="vide">Ils tombent parfois sur les gros combats : ceinture, défense, combat principal, revanche.</p>', { titre: 'Passifs', ment: String(p.passifs.length) })}
       ${bloc(`<ul class="roles">${STATS.map((s, i) => `<li>${tuile(i, 34)}<span><b>${s.nom}</b><small>${s.role}</small></span></li>`).join('')}</ul>`, { titre: 'Les stats' })}
       ${bloc(p.ceintures.length ? ceintures(p) : '<p class="vide">Bats un champion.</p>', { titre: 'Ceintures', ment: `${p.ceintures.length} sur 8` })}
       ${l.length > 1 ? bloc(courbe(p), { titre: 'Ta courbe' }) : ''}
@@ -157,8 +158,16 @@ export function ecranHub(p: Partie, sauver: () => void, jouer: () => void): void
   }
   function voirCarte(z: 'main' | 'reserve', i: number): void {
     const c: Carte = p[z][i], suivante = pleine(c) ? null : { id: c.id, niv: c.niv + 1 };
-    const pleinDeck = p.main.length >= PLACES;
-    const f = fenetre(`<div class="vc">${carte(c)}<p>${suivante ? `<b>Niveau ${suivante.niv}</b>${effet(suivante)}` : '<b>Niveau maximum</b>'}</p>
+    const pleinDeck = p.main.length >= PLACES, prixEvo = prixEvolution(p, c), r = rareteCarte(c);
+    const evoluee: Carte | null = prixEvo === null ? null : { id: c.id, niv: 1, rar: (r + 1) as Rarete };
+    // Au niveau maximum, la carte peut passer à la rareté du dessus : on montre ce qu'elle deviendrait, et ce que ça coûte.
+    const apres = suivante
+      ? `<b>Niveau ${suivante.niv}</b>${effet(suivante)}<small class="vc-n">Un double de cette carte la fait monter.</small>`
+      : evoluee
+        ? `<b style="color:${RARETES[r + 1].couleur}">${RARETES[r + 1].nom}, niveau 1</b>${effet(evoluee)}`
+        : '<b>Au sommet</b>Niveau maximum, rareté maximale.';
+    const evo = evoluee ? bouton(`<span>Faire évoluer<small>${argent(prixEvo!)}</small></span>`, `data-v="evoluer" ${p.argent < prixEvo! ? 'disabled' : ''}`, 'jaune') : '';
+    const f = fenetre(`<div class="vc">${carte(c)}<p>${apres}</p>${evo}
       <div class="vc-a">${bouton(`<span>Vendre<small>${argent(prixVente(p, c))}</small></span>`, 'data-v="vendre"')}${z === 'main' ? bouton('<span>Retirer<small>Va dans ta réserve</small></span>', 'data-v="ranger"') : bouton(`<span>Poser<small>Dans ton deck</small></span>`, `data-v="${pleinDeck ? 'choisir' : 'mettre'}"`, 'jaune')}</div><button class="lien" data-v="fermer">Fermer</button></div>`);
     f.el.addEventListener('click', (e) => {
       const b = (e.target as HTMLElement).closest<HTMLElement>('[data-v]');
@@ -173,6 +182,7 @@ export function ecranHub(p: Partie, sauver: () => void, jouer: () => void): void
       if (v === 'mettre') equiper(p, i, PLACES);
       if (v === 'echanger') equiper(p, i, Number(b.dataset.k));
       if (v === 'vendre') vendre(p, z, i);
+      if (v === 'evoluer' && !evoluer(p, z, i)) return;
       f.fermer();
       if (v !== 'fermer') { sauver(); peindre(); }
       if (v === 'mettre' || v === 'echanger') claquer($$('.grille', corps)[0].children[v === 'mettre' ? p.main.length - 1 : Number(b.dataset.k)], 1.25);
@@ -191,17 +201,19 @@ export function ecranHub(p: Partie, sauver: () => void, jouer: () => void): void
   // ---- Salle ----
   /** Le haut d'un pack : son nom et son sceau. Le même dessin sert à la salle et à l'ouverture. */
   const sachet = (x: Pack, t = 58): string => `<b${t === 58 ? ` style="${taille(x.nom, 27, largeur() / 3 - 24)}"` : ''}>${x.nom}</b><span class="sceau octr" style="--t:${t}px">${SCEAUX[x.id] === undefined ? ico('cartes', t * 0.6) : typeof SCEAUX[x.id] === 'number' ? icoStat(SCEAUX[x.id] as number, t * 0.62, '#0D0B0B') : ico(SCEAUX[x.id] as Icone, t * 0.6)}</span>`;
+  /** Le geste qu'un entraîneur apprend : la phrase de la carte qui a la même règle. */
+  const geste = (stat: number, n: number): string => { const m = MODELES.find((x) => x.cle === COACH_GESTES[stat])!; return m.texte(gesteCoach(stat, n)).replace(/ ([:%])/g, '\u00a0$1'); };
   function vueSalle(): string {
     const unPack = (id: string): string => {
-      const x = pack(id), prix = prixPack(p, id), manque = p.argent < prix;
-      return `<button class="pack ${manque ? 'cher' : ''}" style="--k:${x.couleur}" data-a="pack" data-i="${id}" ${manque ? 'disabled' : ''} aria-label="Pack ${x.nom}, ${argent(prix)}">${sachet(x)}<small>${x.choix > 1 ? `1 carte parmi ${x.choix}` : '1 carte'}</small>${rarete(x.min, '+')}<em>${argent(prix)}</em></button>`;
+      const x = pack(id), prix = prixPack(p, id), manque = p.argent < prix || !packTenable(p, x);
+      return `<button class="pack ${manque ? 'cher' : ''}" style="--k:${x.couleur}" data-a="pack" data-i="${id}" ${manque ? 'disabled' : ''} aria-label="Pack ${x.nom}, ${argent(prix)}">${sachet(x)}<small>${x.choix > 1 ? `1 carte parmi ${x.choix}` : '1 carte'}</small>${x.sure !== undefined ? rarete(x.sure, ' garantie') : rarete(x.min, '+')}<em>${argent(prix)}</em></button>`;
     };
     return `<div class="tt"><h2>Packs</h2><button data-a="taux">Les taux</button></div>
       <div class="packs arrive">${PACKS.map((x) => unPack(x.id)).join('')}</div>
       ${p.rayon.length ? `<p class="sous">Jusqu’au prochain combat</p><div class="packs arrive">${p.rayon.map(unPack).join('')}</div>` : ''}
       ${bloc(`<ul class="lignes">${STATS.map((s, i) => {
         const x = prixCoach(p, i), n = p.coachs[i];
-        return `<li class="${x === null && !n ? 'ferme' : ''}">${tuile(i, 42)}<span><b>${s.nom}</b><em class="nv">Niv ${n}/${COACH_MAX}</em><small>${n ? `+${n * POINTS_COACH} par dé pareil en plus` : x === null ? 'Salle pleine' : `+${POINTS_COACH} par dé pareil en plus`}</small>${n ? `<button class="renvoi" data-a="renvoyer" data-i="${i}">Renvoyer</button>` : ''}</span>${x === null ? (n ? '<em class="max">Maximum</em>' : '') : `<button class="btn petit ${p.argent >= x ? 'jaune' : ''}" data-a="coach" data-i="${i}" ${p.argent < x ? 'disabled' : ''} aria-label="Entraîneur ${s.nom}, ${argent(x)}"><span>${argent(x)}</span></button>`}</li>`;
+        return `<li class="${x === null && !n ? 'ferme' : ''}">${tuile(i, 42)}<span><b>${s.nom}</b><em class="nv">Niv ${n}/${COACH_MAX}</em><small>${n ? `+${n * POINTS_COACH} par dé pareil en plus. ${geste(i, n)}` : x === null ? 'Salle pleine' : `+${POINTS_COACH} par dé pareil en plus. ${geste(i, 1)}`}</small>${n ? `<button class="renvoi" data-a="renvoyer" data-i="${i}">Renvoyer</button>` : ''}</span>${x === null ? (n ? '<em class="max">Maximum</em>' : '') : `<button class="btn petit ${p.argent >= x ? 'jaune' : ''}" data-a="coach" data-i="${i}" ${p.argent < x ? 'disabled' : ''} aria-label="Entraîneur ${s.nom}, ${argent(x)}"><span>${argent(x)}</span></button>`}</li>`;
       }).join('')}</ul>`, { titre: 'Entraîneurs', ment: `${p.coachs.filter(Boolean).length} sur ${NB_COACHS}` })}`;
   }
   function montrerTirage(neuf: boolean): void {
@@ -216,7 +228,7 @@ export function ecranHub(p: Partie, sauver: () => void, jouer: () => void): void
   function voirTaux(): void {
     const l = [...PACKS.map((x) => x.id), ...p.rayon].map(pack);
     const f = fenetre(`<h2>Les taux</h2><div class="fen-d"><table class="taux"><tr><th></th>${RARETES.map((r) => `<th style="color:${r.couleur}">${r.nom}</th>`).join('')}</tr>${l.map((x) => { const w = poidsPack(p, x), t = w.reduce((a, b) => a + b); return `<tr><th>${x.nom}</th>${w.map((y) => `<td>${y ? nb(Math.max(1, (100 * y) / t)) : '—'}</td>`).join('')}</tr>`; }).join('')}</table>
-      <p>En %, pour chaque carte montrée, chez ${orgDe(p).nom}. ${MODELES.length} cartes en tout. Champion contient toujours une légendaire, Mythique une mythique. Une carte au maximum ne sort plus.</p></div>${bouton('Fermer', 'data-v', 'jaune')}`, { cls: 'haute' });
+      <p>En %, pour chaque carte montrée, chez ${orgDe(p).nom}. ${MODELES.length} cartes en tout. Ces taux valent pour les places ordinaires. Pro garde toujours une place à une rare, Champion à une épique, Mythique à une mythique, Panthéon à une Panthéon, exactement. Une carte au niveau maximum ne sort plus : fais-la évoluer.</p></div>${bouton('Fermer', 'data-v', 'jaune')}`, { cls: 'haute' });
     f.el.addEventListener('click', (e) => { if ((e.target as HTMLElement).closest('[data-v]')) f.fermer(); });
   }
   function demanderRetraite(): void {
