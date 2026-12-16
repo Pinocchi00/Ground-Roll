@@ -34,7 +34,7 @@ export const bouton = (texte: string, attr: string, cls = ''): string => `<butto
 export const marques = (l: readonly Issue[]): string => `<span class="marques" role="img" aria-label="Derniers combats, du plus récent au plus ancien : ${l.map((x) => (x === 'V' ? 'victoire' : 'défaite')).join(', ') || 'aucun'}">${l.map((x) => `<i class="octr ${x === 'V' ? 'v' : 'd'}">${x}</i>`).join('')}</span>`;
 /** Le niveau : jaune pour toi, rouge pour lui. Les deux couleurs ne changent jamais de camp. */
 export const badge = (n: number, qui: 'moi' | 'lui', t = 52): string => `<span class="niv octr ${qui}" style="--t:${t}px"><b>${n}</b>${t < 42 ? '' : '<small>NIV</small>'}</span>`;
-export const texteRang = (rang: number): string => (rang === 0 ? 'Champion' : rang >= NON_CLASSE ? 'Non classé' : `N°${NBSP}${rang}`);
+export const texteRang = (rang: number, course = false): string => (rang === 0 ? 'Champion' : !course && rang >= NON_CLASSE ? 'Non classé' : `N°${NBSP}${rang}`);
 export const bilan = (p: Partie): string => palmares(p).join('-');
 export const extremes = (s: Stats): [number, number] => [s.indexOf(Math.max(...s)), s.indexOf(Math.min(...s))];
 /** Une rareté, écrite sur sa couleur. */

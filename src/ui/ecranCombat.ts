@@ -1,4 +1,6 @@
 import { suivre, type Cote, type Fait, type Position } from '../core/combat.ts';
+import { labelBoss } from '../core/course.ts';
+import { ETAPE_SECRETE } from '../core/donnees.ts';
 import { niveauDe, orgDe, rounds, type Identite, type Partie } from '../core/partie.ts';
 import { $, $$, anime, app, badge, bilan, claquer, confettis, esc, largeur, taille, vibrer } from './commun.ts';
 import { Arene } from './arene.ts';
@@ -71,7 +73,9 @@ export async function ecranCombat(p: Partie): Promise<void> {
   const arreter = chaqueImage((ms) => { if (zone.isConnected) arene.image(ms * Math.min(2, fil.vitesse)); else { arreter(); removeEventListener('resize', cadrer); } });
 
   const vies = $$('.vie', zone), souffles = $$('.souffle', zone), repere = $('.repere', zone), recit = $('.recit', zone), chrono = $('.tab-h b', zone), tour = $('.tab-h span', zone), notes = $$('.notes > span', zone);
-  const regler = (): void => { fil.vitesse = reglages.vite ? 1.8 : 1; };
+  // Les boss se jouent plus lentement, le champion encore plus : tension et poids de l'enjeu.
+  const allure = a.genre === 'titre' ? 0.72 : a.genre === 'gardien' ? 0.84 : 1;
+  const regler = (): void => { fil.vitesse = (reglages.vite ? 1.8 : 1) * allure; };
   regler();
   let passe = false;
   zone.addEventListener('click', (e) => {
@@ -113,8 +117,11 @@ export async function ecranCombat(p: Partie): Promise<void> {
   /** Les deux noms se percutent, puis l'écran s'ouvre sur la cage. Un toucher passe. */
   async function presenter(): Promise<void> {
     const moitie = (i: Identite, pal: string, niv: number, qui: 'moi' | 'lui'): string => `<div class="en ${qui}">${badge(niv, qui, 66)}<strong style="${taille(i.nom, 100, largeur() - 36)}">${esc(i.nom)}</strong><span>« ${esc(i.surnom)} », ${pal}</span></div>`;
-    const e = document.createElement('div'), enjeu = ENJEUX[a.genre], gala = `${org.soiree} ${p.carriere.length}`;
-    e.className = 'entree';
+    const e = document.createElement('div');
+    const boss = a.genre === 'gardien' || a.genre === 'titre';
+    const enjeu = p.mode === 'course' && boss ? labelBoss(a.rang, p.org) : ENJEUX[a.genre];
+    const gala = p.mode === 'course' && p.org === ETAPE_SECRETE ? `${org.soiree} · Épreuve finale` : `${org.soiree} ${p.carriere.length}`;
+    e.className = `entree ${a.genre === 'titre' ? 'titre-en' : a.genre === 'gardien' ? 'boss-en' : ''}`;
     e.setAttribute('aria-hidden', 'true');
     e.innerHTML = `${moitie(p.identite, avantMoi, b.moi, 'moi')}${moitie(a.identite, `${a.v}-${a.d}`, niveauDe(a), 'lui')}<div class="en-c"><span style="${taille(gala, 33, largeur() - 24)}">${gala}</span>${enjeu ? `<small>${enjeu}</small>` : ''}</div>`;
     zone.append(e);
@@ -124,9 +131,9 @@ export async function ecranCombat(p: Partie): Promise<void> {
     anime(lui, [x(101), x(0)], 260, coup, 240);
     anime(bande, [{ transform: 'scaleY(0)' }, { transform: 'scaleY(1.25)', offset: 0.6 }, { transform: 'none' }], 220, 'ease-out', 480);
     await fil.attendre(500);
-    vibrer(50);
-    for (const n of $$('strong, .niv', e)) claquer(n, 1.25);
-    await fil.attendre(enjeu ? 950 : 600);
+    vibrer(boss ? [50, 40, 80] : 50);
+    for (const n of $$('strong, .niv', e)) claquer(n, boss ? 1.35 : 1.25);
+    await fil.attendre(a.genre === 'titre' ? 1250 : a.genre === 'gardien' ? 1050 : enjeu ? 950 : 600);
     const partir = (el: Element, fin: string, ms: number): Promise<unknown> => el.animate([{ transform: 'none' }, { transform: fin }], { duration: ms / fil.vitesse, easing: 'cubic-bezier(.6,0,.9,.5)', fill: 'forwards' }).finished;
     await Promise.all([partir(bande, 'scaleY(0)', 140), partir(moi, 'translateY(-101%)', 300), partir(lui, 'translateY(101%)', 300)]);
     e.remove();

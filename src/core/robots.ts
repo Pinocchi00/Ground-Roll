@@ -36,10 +36,13 @@ const meilleure = (p: Partie, ids: readonly string[]): string => {
 export function jouerUnTour(p: Partie, r: Robot): void {
   if (p.phase === 'carriere') {
     if (r !== 'hasard') depenser(p, r);
+    const n = p.offres.length;
+    if (n === 1) { choisirAdversaire(p, 0); return; }
     const c = p.offres.map((a) => chancesContre(p, a, p.stats, 80));
     // Le malin et l'expert vont au combat le plus haut qu'ils gagnent assez souvent.
-    const seuil = (i: number): number => (r !== 'expert' ? 0.45 : p.offres[i].genre === 'titre' ? 0.3 : 0.4), bon = [2, 1, 0].find((i) => c[i] >= seuil(i)), sur = c.indexOf(Math.max(...c));
-    choisirAdversaire(p, r === 'hasard' ? entier(p.h, 3) : r === 'prudent' ? sur : bon ?? sur);
+    const seuil = (i: number): number => (r !== 'expert' ? 0.45 : p.offres[i].genre === 'titre' ? 0.3 : 0.4);
+    const bon = [...p.offres.keys()].reverse().find((i) => c[i] >= seuil(i)), sur = c.indexOf(Math.max(...c));
+    choisirAdversaire(p, r === 'hasard' ? entier(p.h, n) : r === 'prudent' ? sur : bon ?? sur);
   } else if (p.phase === 'camp') {
     const c = p.camp!;
     if (r !== 'hasard' && c.relances > 0) {
@@ -93,4 +96,7 @@ export function carriere(p: Partie, r: Robot, maxCombats = 150): Partie {
   if (!p.offres.length && p.phase === 'carriere') proposer(p);
   while (p.phase !== 'fin' && p.carriere.length < maxCombats) jouerUnTour(p, r);
   return p;
+}
+export function course(p: Partie, r: Robot, maxCombats = 350): Partie {
+  return carriere(p, r, maxCombats);
 }

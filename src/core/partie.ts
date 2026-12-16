@@ -2,15 +2,18 @@ import { lireDes, plusGros, proposerGarde, type Gain } from './camp.ts';
 import { bonusDeck, CHAINE_MAX, ECHO_MAX, effets, evoluable, LIMITE_MAX, modele, MODELES, NIV_MAX, pleine, POIDS, poidsRarete, RARETES, rarete, SERIE_MAX, tirerCartes, type Carte, type Cle, type Effets, type Famille, type Modele, type Rarete } from './cartes.ts';
 import { chances, chancesParMorceaux, combattre, type Chiffres, type Combattant, type Resultat } from './combat.ts';
 import {
-  AGE_DECLIN, AGE_DEPART, AGE_FIN, COMBATS_PAR_AN, COUT_DEFAITE, DEFAITES_FIN, DEFAITES_RENVOI, DES_MAX, moyenne, NB_DES, NIVEAU_DEPART, COURBE_RANG, NON_CLASSE, ORGS, PLACES, poidsDes, POINGS, RANG_TITRE, RELANCES, SANS_CONTRAT, SOMMET, style, STYLES, VICTOIRES_AMATEUR, type Org, type Stats,
+  AGE_DECLIN, AGE_DEPART, AGE_FIN, COMBATS_PAR_AN, COUT_DEFAITE, DEFAITES_COURSE, DEFAITES_FIN, DEFAITES_RENVOI, DES_MAX, ETAPE_SECRETE, moyenne, NB_DES, NIVEAU_DEPART, COURBE_RANG, NON_CLASSE, ORGS, orgParIndice, PLACES, poidsDes, POINGS, RANG_TITRE, RELANCES, SANS_CONTRAT, SOMMET, style, STYLES, VICTOIRES_AMATEUR, type Org, type Stats,
 } from './donnees.ts';
+import {
+  bossFixe, CHANCE_PASSIF_COURSE, championImpose, etapeCourse, gardienImpose, niveauCourse, nomsBoss, prochainGardien, rangApresDefaiteCourse, rangApresVictoireCourse, rangsProposesCourse, rivalBoss, type EtatCourse, type Mode,
+} from './course.ts';
 import { PAYS, SURNOMS } from './noms.ts';
 import { ajouterPassifs, partsPassifs, tirerPassif, type Passif } from './passifs.ts';
 import { choisir, entier, entre, tirer, tirerPoids, type Hasard } from './rng.ts';
 
 export interface Identite { prenom: string; nom: string; surnom: string; pays: string; style: string }
 export type Issue = 'V' | 'D';
-export type Genre = 'normal' | 'titre' | 'defense' | 'principal' | 'revanche';
+export type Genre = 'normal' | 'gardien' | 'titre' | 'defense' | 'principal' | 'revanche';
 /** Ce que vaut la carte gagnée : plus le combat est dur, plus elle est belle. */
 export type Butin = 0 | 1 | 2;
 /** Un combattant de l'organisation : il garde son nom, son niveau et son palmarès d'un combat à l'autre. */
@@ -23,7 +26,7 @@ export interface Adversaire extends Rival {
 export interface Ligne {
   issue: Issue; identite: Identite; niveau: number; v: number; d: number; methode: string; detail: string; round: number; org: number; titre: boolean; age: number; moi: number; rang: number;
 }
-export type Suite = 'aucune' | 'signature' | 'contrats' | 'ceinture' | 'renvoi' | 'descente' | 'perdue' | 'fin';
+export type Suite = 'aucune' | 'signature' | 'contrats' | 'ceinture' | 'gardien' | 'ultime' | 'renvoi' | 'descente' | 'perdue' | 'fin';
 /** Tout ce que le combat a changé, calculé une fois : l'écran ne fait que le raconter. */
 export interface Bilan {
   adversaire: Adversaire; resultat: Resultat; victoire: boolean; bourse: number; prime: number; interets: number;
@@ -40,7 +43,7 @@ export interface Contrat { clause: Clause; force: 0 | 1 | 2 }
 export interface Totaux { lances: number; touches: number; knockdowns: number; amenees: number; soumissions: number; gains: number; serie: number; defenses: number }
 
 export interface Partie {
-  version: 5; h: Hasard; identite: Identite; stats: Stats; coachs: number[];
+  version: 6; mode: Mode; course: EtatCourse | null; h: Hasard; identite: Identite; stats: Stats; coachs: number[];
   /** Les traits gagnés sur les gros combats : ils s'ajoutent sans limite. */
   passifs: Passif[];
   main: Carte[]; reserve: Carte[]; argent: number;
@@ -60,15 +63,19 @@ export interface Partie {
 // ---- Lecture ----
 /** Les combats pros : tous ceux qui suivent la première signature, même sans contrat. */
 export const pro = (p: Partie): Ligne[] => { const i = p.carriere.findIndex((l) => l.org > 0); return i < 0 ? [] : p.carriere.slice(i); };
-export const orgDe = (p: Partie): Org => (p.org === 0 && pro(p).length ? SANS_CONTRAT : ORGS[p.org]);
-export const orgLigne = (p: Partie, l: Ligne): Org => (l.org === 0 && pro(p).includes(l) ? SANS_CONTRAT : ORGS[l.org]);
+export const orgDe = (p: Partie): Org => (p.mode === 'course' ? orgParIndice(p.org) : p.org === 0 && pro(p).length ? SANS_CONTRAT : ORGS[p.org]);
+export const orgLigne = (p: Partie, l: Ligne): Org => (p.mode === 'course' ? orgParIndice(l.org) : l.org === 0 && pro(p).includes(l) ? SANS_CONTRAT : ORGS[l.org]);
 const compte = (l: readonly Ligne[], x: Issue): number => l.reduce((n, y) => n + +(y.issue === x), 0);
 export const victoires = (p: Partie): number => compte(p.carriere, 'V');
 export const defaites = (p: Partie): number => compte(p.carriere, 'D');
-/** Le palmarès qui compte : chez les pros dès la signature, en amateur avant. */
-export const palmares = (p: Partie): [number, number] => { const l = p.org || pro(p).length ? pro(p) : p.carriere; return [compte(l, 'V'), compte(l, 'D')]; };
-/** Les cinq derniers résultats du palmarès affiché : les combats amateurs n'y sont plus une fois passé pro. */
-export const derniers = (p: Partie): Issue[] => (p.org || pro(p).length ? pro(p) : p.carriere).slice(-5).reverse().map((l) => l.issue);
+/** Le palmarès qui compte : total de la course en mode course ; chez les pros dès la signature en carrière. */
+export const palmares = (p: Partie): [number, number] => {
+  if (p.mode === 'course') return [victoires(p), defaites(p)];
+  const l = p.org || pro(p).length ? pro(p) : p.carriere;
+  return [compte(l, 'V'), compte(l, 'D')];
+};
+/** Les cinq derniers résultats du palmarès affiché : les combats amateurs n'y sont plus une fois passé pro en carrière. */
+export const derniers = (p: Partie): Issue[] => (p.mode === 'course' ? p.carriere : p.org || pro(p).length ? pro(p) : p.carriere).slice(-5).reverse().map((l) => l.issue);
 const deSuite = (p: Partie, x: Issue): number => { let n = 0; while (n < p.carriere.length && p.carriere[p.carriere.length - 1 - n].issue === x) n++; return n; };
 export const defaitesDeSuite = (p: Partie): number => deSuite(p, 'D');
 export const victoiresDeSuite = (p: Partie): number => deSuite(p, 'V');
@@ -76,10 +83,10 @@ export const victoiresDeSuite = (p: Partie): number => deSuite(p, 'V');
 export const DUREE = (AGE_FIN - AGE_DEPART) * COMBATS_PAR_AN;
 const temps = (p: Partie): number => Math.min(DUREE - 1, p.carriere.length + COUT_DEFAITE * defaites(p));
 export const age = (p: Partie): number => AGE_DEPART + Math.floor(temps(p) / COMBATS_PAR_AN);
-/** Vrai si le prochain combat est le dernier : l'âge, pas les défaites. */
-export const dernierCombat = (p: Partie): boolean => temps(p) >= DUREE - 1;
-/** Vrai si la prochaine défaite fait perdre le contrat. */
-export const menaceRenvoi = (p: Partie): boolean => defaitesDeSuite(p) === DEFAITES_RENVOI - 1 && p.org > 0;
+/** Vrai si le prochain combat est le dernier : l'âge, pas les défaites. Jamais en mode course. */
+export const dernierCombat = (p: Partie): boolean => p.mode !== 'course' && temps(p) >= DUREE - 1;
+/** Vrai si la prochaine défaite fait perdre le contrat. Jamais en mode course. */
+export const menaceRenvoi = (p: Partie): boolean => p.mode !== 'course' && defaitesDeSuite(p) === DEFAITES_RENVOI - 1 && p.org > 0;
 /**
  * Chaque entraîneur apprend aussi un geste : plus il a de niveaux, plus le geste porte.
  * Poings : les séries ; jambes : l'usure ; clinch : les genoux ; lutte : les projections ; sol : le marteau ;
@@ -112,7 +119,7 @@ export function mesEffets(p: Partie): Effets {
 }
 /** Les statistiques que les passifs renforcent, une à une. */
 export const avecPassifs = (p: Partie, stats: Stats): Stats => { const t = partsPassifs(p.passifs); return stats.map((x, i) => x * (1 + t[i])); };
-export const rounds = (p: Partie, a: Adversaire): number => (a.genre === 'titre' || a.genre === 'defense' || a.genre === 'principal' || orgDe(p).regle === 'longs' ? 5 : 3);
+export const rounds = (p: Partie, a: Adversaire): number => (a.genre === 'gardien' || a.genre === 'titre' || a.genre === 'defense' || a.genre === 'principal' || orgDe(p).regle === 'longs' || orgDe(p).regle === 'couronne' ? 5 : 3);
 export const adversaire = (p: Partie): Adversaire => p.offres[p.choisi];
 /** Le rang qui ouvre le combat de ceinture : le top 5, ou mieux si le contrat le dit. */
 export const rangTitre = (p: Partie): number => (p.contrat.clause === 'titre' ? [RANG_TITRE, 8, 11][p.contrat.force] : RANG_TITRE);
@@ -179,10 +186,13 @@ export function statsDe(h: Hasard, id: string, niv: number, part = 0.26, bruit =
 }
 /** Les départs : le premier est toujours là, les autres se gagnent avec les succès. */
 export type Depart = 'rien' | 'pecule' | 'carte' | 'coach' | 'talent' | 'epique';
-export function nouvellePartie(graine: number, identite: Identite, depart: Depart = 'rien'): Partie {
+export function nouvellePartie(graine: number, identite: Identite, depart: Depart = 'rien', mode: Mode = 'carriere'): Partie {
+  const course: EtatCourse | null = mode === 'course'
+    ? { etape: 0, rang: etapeCourse(0).taille, gardiens: [], pretTitre: false, victoireUltime: false }
+    : null;
   const p: Partie = {
-    version: 5, h: { s: graine | 0 }, identite, stats: statsDe({ s: 1 }, identite.style, NIVEAU_DEPART, 0.3, 0), coachs: [0, 0, 0, 0, 0, 0, 0, 0],
-    passifs: [], main: [], reserve: [], argent: 0, org: 0, rang: NON_CLASSE, champion: false, victoiresOrg: 0, defenses: 0, contrat: { clause: 'prime', force: 0 },
+    version: 6, mode, course, h: { s: graine | 0 }, identite, stats: statsDe({ s: 1 }, identite.style, NIVEAU_DEPART, 0.3, 0), coachs: [0, 0, 0, 0, 0, 0, 0, 0],
+    passifs: [], main: [], reserve: [], argent: 0, org: 0, rang: course ? course.rang : NON_CLASSE, champion: false, victoiresOrg: 0, defenses: 0, contrat: { clause: 'prime', force: 0 },
     ceintures: [], carriere: [], totaux: { lances: 0, touches: 0, knockdowns: 0, amenees: 0, soumissions: 0, gains: 0, serie: 0, defenses: 0 }, succes: [],
     liste: [], bourreau: null, phase: 'carriere', offres: [], choisi: -1, camp: null, bilan: null, niveauMax: NIVEAU_DEPART, contrats: [], attente: 0, rayon: [], tirage: null,
   };
@@ -198,12 +208,13 @@ export function nouvellePartie(graine: number, identite: Identite, depart: Depar
 }
 
 /**
- * Une carrière sauvée sous une version précédente, remise aux règles du jour ; `null` si elle est trop ancienne.
+ * Une partie sauvée sous une version précédente, remise aux règles du jour ; `null` si elle est trop ancienne.
  * Version 4 : les cartes avaient cinq niveaux (ramenés à trois), pas de passifs, et la Bagarre est devenue le MMA.
+ * Version 5 : seul le mode carrière existait ; on ajoute `mode: 'carriere'` et `course: null`.
  */
 export function migrer(x: unknown): Partie | null {
-  const p = x as (Omit<Partie, 'version' | 'passifs'> & { version: number; passifs?: Passif[] }) | null;
-  if (!p || (p.version !== 4 && p.version !== 5)) return null;
+  const p = x as (Omit<Partie, 'version' | 'passifs' | 'mode' | 'course'> & { version: number; passifs?: Passif[]; mode?: Mode; course?: EtatCourse | null }) | null;
+  if (!p || (p.version !== 4 && p.version !== 5 && p.version !== 6)) return null;
   if (p.version === 4) {
     for (const c of [...p.main, ...p.reserve]) c.niv = Math.min(c.niv, NIV_MAX);
     if (p.tirage) p.tirage.choix = p.tirage.choix.filter((id) => modele(id));
@@ -212,6 +223,11 @@ export function migrer(x: unknown): Partie | null {
     p.passifs = [];
     if (p.bilan) p.bilan.passif = null;
     p.version = 5;
+  }
+  if (p.version === 5) {
+    p.mode = 'carriere';
+    p.course = null;
+    p.version = 6;
   }
   return p as Partie;
 }
@@ -227,14 +243,45 @@ function creer(h: Hasard, org: number, place: number): Rival {
   for (let i = 0, rv = v, rd = d; i < Math.min(5, combats); i++) { const g = tirer(h) < rv / (rv + rd); derniers.push(g ? 'V' : 'D'); if (g) rv--; else rd--; }
   return { identite, stats: statsDe(h, identite.style, niveauDuRang(org, place)), v, d, ko, sou, derniers };
 }
+function creerCourse(h: Hasard, etape: number, place: number): Rival {
+  const boss = bossFixe(etape, place);
+  if (boss) return rivalBoss(boss);
+  const taille = etapeCourse(etape).taille, identite = tirerIdentite(h), haut = (taille - place) / taille;
+  const base = [1, 3, 6, 9, 12, 14, 17, 20, 23, 26][etape] ?? 26;
+  const combats = Math.max(1, Math.round(base + entre(h, 0, 3) + haut * (etape === 0 ? 4 : 6)));
+  const v = Math.max(1, Math.min(combats, Math.round(combats * (0.55 + 0.3 * haut + entre(h, -0.06, 0.06))))), d = combats - v;
+  const fort = style(identite.style).fort as readonly number[];
+  const ko = Math.round(v * (fort.includes(0) ? 0.5 : 0.28)), sou = Math.min(v - ko, Math.round(v * (fort.includes(4) ? 0.45 : 0.18)));
+  const derniers: Issue[] = [];
+  for (let i = 0, rv = v, rd = d; i < Math.min(5, combats); i++) { const g = tirer(h) < rv / (rv + rd); derniers.push(g ? 'V' : 'D'); if (g) rv--; else rd--; }
+  return { identite, stats: statsDe(h, identite.style, niveauCourse(etape, place)), v, d, ko, sou, derniers };
+}
 function peupler(p: Partie): void {
+  if (p.mode === 'course') {
+    const taille = etapeCourse(p.org).taille;
+    const noms = new Set<string>([p.identite.nom, ...nomsBoss(p.org)]);
+    p.liste = [];
+    for (let place = 0; place <= taille; place++) {
+      const boss = bossFixe(p.org, place);
+      if (boss) { p.liste.push(rivalBoss(boss)); continue; }
+      let x = creerCourse(p.h, p.org, place), essais = 0;
+      while (noms.has(x.identite.nom) && essais++ < 20) x = creerCourse(p.h, p.org, place);
+      noms.add(x.identite.nom);
+      p.liste.push(x);
+    }
+    return;
+  }
   const noms = new Set<string>([p.identite.nom]);
   p.liste = [];
   // Deux rivaux n'ont jamais le même nom : c'est lui qu'on lit partout.
   while (p.liste.length < NON_CLASSE) { const x = creer(p.h, p.org, p.liste.length); if (!noms.has(x.identite.nom)) { noms.add(x.identite.nom); p.liste.push(x); } }
 }
-/** Le classement tel qu'il s'affiche : le champion, les quinze, et toi à ta place (`null`). Non classé, tu fermes la marche. */
-export const classement = (p: Partie): (Rival | null)[] => [...p.liste.slice(0, p.rang), null, ...p.liste.slice(p.rang)].slice(0, NON_CLASSE + 1);
+/** Le classement tel qu'il s'affiche : le champion, les classés, et toi à ta place (`null`). */
+export const classement = (p: Partie): (Rival | null)[] => (
+  p.mode === 'course'
+    ? p.liste.map((x, i) => (i === p.rang ? null : x))
+    : [...p.liste.slice(0, p.rang), null, ...p.liste.slice(p.rang)].slice(0, NON_CLASSE + 1)
+);
 const noter = (x: Rival, i: Issue): void => { if (i === 'V') x.v++; else x.d++; x.derniers = [i, ...x.derniers].slice(0, 5); };
 /** Pendant que tu combats, les autres aussi : deux affiches entre voisins, et le mieux classé ne gagne pas toujours. */
 function autresCombats(p: Partie, sauf: Rival | undefined): void {
@@ -253,15 +300,23 @@ const meme = (a: Identite, b: Identite): boolean => a.nom === b.nom && a.prenom 
 const arrondir = (x: number): number => { const pas = x < 2000 ? 50 : x < 20_000 ? 100 : 500; return Math.round(x / pas) * pas; };
 function bourse(p: Partie, rang: number, genre: Genre): number {
   const { regle, bourse: base } = orgDe(p);
-  const occasion = { normal: 1, titre: 2, defense: 1.8 + 0.15 * p.defenses, principal: 1.5, revanche: 1.5 }[genre];
-  return arrondir(base * (1 + (NON_CLASSE - rang) * 0.05) * occasion * (regle === 'bourses' || regle === 'longs' ? 1.3 : 1) * (p.contrat.clause === 'bourse' ? 1 + 0.2 * p.contrat.force : 1));
+  const occasion = { normal: 1, gardien: 1.6, titre: 2, defense: 1.8 + 0.15 * p.defenses, principal: 1.5, revanche: 1.5 }[genre];
+  const part = p.mode === 'course' ? ((etapeCourse(p.org).taille - rang) / etapeCourse(p.org).taille) * 0.8 : (NON_CLASSE - rang) * 0.05;
+  return arrondir(base * (1 + part) * occasion * (regle === 'bourses' || regle === 'longs' || regle === 'couronne' ? 1.3 : 1) * (p.contrat.clause === 'bourse' ? 1 + 0.2 * p.contrat.force : 1));
 }
 /** La bourse ordinaire d'une organisation à un rang donné, sans contrat ni carte. */
-export const bourseBase = (org: number, rang: number): number => arrondir(ORGS[org].bourse * (1 + (NON_CLASSE - rang) * 0.05) * (ORGS[org].regle === 'bourses' || ORGS[org].regle === 'longs' ? 1.3 : 1));
+export const bourseBase = (org: number, rang: number): number => {
+  const o = orgParIndice(org);
+  return arrondir(o.bourse * (1 + (NON_CLASSE - rang) * 0.05) * (o.regle === 'bourses' || o.regle === 'longs' || o.regle === 'couronne' ? 1.3 : 1));
+};
 /** Ce que le combat rapporte avec les cartes du moment : en changer avant le camp change la bourse. */
 export const bourseDe = (p: Partie, a: Adversaire): number => arrondir(a.bourse * (1 + mesEffets(p).bourse));
 /** Ton rang si tu gagnes ce combat : tu prends sa place s'il est devant toi, sinon tu avances d'un rang. */
-export const rangApres = (p: Partie, a: Adversaire): number => (a.genre === 'titre' || p.champion ? 0 : p.org === 0 ? NON_CLASSE : Math.max(1, Math.min(p.rang - 1, a.rang)));
+export const rangApres = (p: Partie, a: Adversaire): number => (
+  p.mode === 'course'
+    ? rangApresVictoireCourse(p.course!, a)
+    : a.genre === 'titre' || p.champion ? 0 : p.org === 0 ? NON_CLASSE : Math.max(1, Math.min(p.rang - 1, a.rang))
+);
 /** Le champion se mérite : être assez haut au classement, et sortir d'une victoire. */
 export const titreOuvert = (p: Partie): boolean => p.org > 0 && !p.champion && p.rang <= rangTitre(p) && defaitesDeSuite(p) === 0;
 /** Le rang classé (1 à 15) dont le combattant a le niveau le plus proche de `niv`. */
@@ -270,7 +325,33 @@ function rangAuNiveau(p: Partie, niv: number): number {
   for (let i = 1; i < p.liste.length; i++) { const d = Math.abs(moyenne(p.liste[i].stats) - niv); if (d < ecart) { ecart = d; best = i; } }
   return best;
 }
+export function proposerCourse(p: Partie): void {
+  const c = p.course!, carte = (rang: number, genre: Genre, butin: Butin): Adversaire => ({
+    ...structuredClone(p.liste[rang]), rang, genre, bourse: bourse(p, rang, genre), butin,
+  });
+  let l: Adversaire[];
+  if (championImpose(c)) {
+    l = [carte(0, 'titre', 2)];
+  } else {
+    const g = gardienImpose(c);
+    if (g !== null) {
+      l = [carte(g, 'gardien', 2)];
+    } else {
+      const rangs = rangsProposesCourse(c);
+      l = rangs.map((rang, i) => carte(rang, 'normal', Math.min(2, i) as Butin));
+      const regle = orgDe(p).regle;
+      if (p.org > 0 && regle !== 'longs' && regle !== 'couronne' && l.length >= 2 && tirer(p.h) < 0.35) {
+        const i = l.length === 3 ? 1 + entier(p.h, 2) : l.length - 1;
+        l[i] = { ...l[i], genre: 'principal', bourse: bourse(p, l[i].rang, 'principal') };
+      }
+    }
+  }
+  p.offres = l;
+  p.choisi = -1;
+  remplirRayon(p);
+}
 export function proposer(p: Partie): void {
+  if (p.mode === 'course') { proposerCourse(p); return; }
   const h = p.h, r = p.rang, rangs = classement(p), l: Adversaire[] = [], pris = new Set<number>([r]);
   const carte = (rang: number, genre: Genre, butin: Butin): Adversaire => ({ ...structuredClone(rangs[rang]!), rang, genre, bourse: bourse(p, rang, genre), butin });
   /**
@@ -351,7 +432,7 @@ export function contributionsCamp(p: Partie): { id: string; points: number }[] {
 }
 export const gainsCamp = (p: Partie): Gain[] => lireDes(p.camp!.des, p.coachs, mesEffets(p), orgDe(p).regle === 'camp' ? 2 : 0);
 /** Le physique recule sur la fin, un peu plus chaque année : une part de ce qu'on a, quel que soit le niveau. */
-export const declin = (p: Partie): number => Math.round(p.stats.reduce((a, b) => a + b, 0) * 0.012 * Math.max(0, age(p) - AGE_DECLIN + 1) * (mesEffets(p).eternel ? 0.5 : 1));
+export const declin = (p: Partie): number => (p.mode === 'course' ? 0 : Math.round(p.stats.reduce((a, b) => a + b, 0) * 0.012 * Math.max(0, age(p) - AGE_DECLIN + 1) * (mesEffets(p).eternel ? 0.5 : 1)));
 export function appliquer(stats: Stats, gains: readonly Gain[], perte = 0, tous = 0): Stats {
   const s = stats.map((x) => x + tous);
   for (const g of gains) s[g.stat] += g.points;
@@ -368,13 +449,13 @@ export const statsApresCamp = (p: Partie): Stats => appliquer(p.stats, gainsCamp
 // ---- Le combat et ses suites ----
 const cartesEnTout = (p: Partie): Carte[] => [...p.main, ...p.reserve];
 /** La rareté garantie par un combat. */
-export const butinMin = (p: Partie, b: Butin): Rarete => (orgDe(p).regle === 'epiques' ? 3 : b) as Rarete;
+export const butinMin = (p: Partie, b: Butin): Rarete => (orgDe(p).regle === 'epiques' || orgDe(p).regle === 'couronne' ? 3 : b) as Rarete;
 /** La qualité des cartes : elle monte doucement avec l'organisation et la difficulté du combat. */
-export const qualite = (p: Partie, plus = 0): number => 0.2 + 0.22 * p.org + plus;
+export const qualite = (p: Partie, plus = 0): number => 0.2 + 0.22 * Math.min(SOMMET, p.org) + plus;
 /** Une ceinture gagnée offre de plus belles cartes : c'est le moment d'une carrière. */
-const poidsButin = (p: Partie, a: Adversaire): number[] => poidsRarete(qualite(p, 0.35 * a.butin + (a.genre === 'titre' ? 0.8 : 0)), butinMin(p, a.butin));
+const poidsButin = (p: Partie, a: Adversaire): number[] => poidsRarete(qualite(p, 0.35 * a.butin + (a.genre === 'titre' ? 0.8 : a.genre === 'gardien' ? 0.35 : 0)), butinMin(p, a.butin));
 /** Les passifs tombent sur les gros combats : la ceinture surtout, puis ses défenses, le combat principal et la revanche. */
-export const CHANCE_PASSIF: Record<Genre, number> = { normal: 0, titre: 0.4, defense: 0.15, principal: 0.1, revanche: 0.1 };
+export const CHANCE_PASSIF: Record<Genre, number> = { normal: 0, gardien: 0.12, titre: 0.4, defense: 0.15, principal: 0.1, revanche: 0.1 };
 const QUALITE_PASSIF = 0.5;
 /** Finir avant la limite rapporte une part de la bourse en plus. */
 export const PRIME = 0.3;
@@ -398,36 +479,62 @@ export function monterDansLaCage(p: Partie): void {
   const rival = p.liste.find((x) => meme(x.identite, a.identite));
   if (rival) noter(rival, victoire ? 'D' : 'V');
   let suite: Suite = 'aucune';
-  if (victoire) {
-    p.victoiresOrg++;
-    p.attente++;
-    const apres = rangApres(p, a);
-    if (a.genre === 'defense') { p.defenses++; p.totaux.defenses++; endurcir(p); }
-    else if (a.genre === 'titre') { p.champion = true; p.rang = 0; p.defenses = 0; suite = 'ceinture'; if (!p.ceintures.includes(p.org)) p.ceintures.push(p.org); }
-    else if (p.org === 0) { if (p.victoiresOrg >= VICTOIRES_AMATEUR) suite = 'signature'; }
-    else p.rang = apres;
-    // Les organisations du dessus appellent : après deux victoires de suite avec la ceinture à la taille,
-    // et dès la première si tu es déjà plus fort que leur champion. Après un refus, elles laissent passer deux autres victoires.
-    const trop = monNiveau(p) > ORGS[p.org].haut, attendu = trop ? 1 : 2;
-    if (suite === 'aucune' && p.org > 0 && (p.champion || trop) && p.attente >= attendu && victoiresDeSuite(p) >= attendu && recruteurs(p).length) suite = 'contrats';
-  } else {
-    if (p.champion) {
-      p.champion = false; p.rang = 1; suite = 'perdue';
-      if (rival) p.liste = [rival, ...p.liste.filter((x) => x !== rival)];
+  if (p.mode === 'course') {
+    const c = p.course!;
+    if (victoire) {
+      p.victoiresOrg++;
+      if (a.genre === 'titre') {
+        p.champion = true; p.rang = 0; c.rang = 0;
+        if (c.etape >= 1 && !p.ceintures.includes(c.etape)) p.ceintures.push(c.etape);
+        if (c.etape === ETAPE_SECRETE) { c.victoireUltime = true; suite = 'ultime'; }
+        else suite = 'ceinture';
+      } else if (a.genre === 'gardien') {
+        if (!c.gardiens.includes(a.rang)) c.gardiens.push(a.rang);
+        c.rang = rangApresVictoireCourse(c, a); p.rang = c.rang;
+        suite = 'gardien';
+      } else {
+        const dansTop5 = prochainGardien(c) === null;
+        c.rang = rangApresVictoireCourse(c, a); p.rang = c.rang;
+        if (dansTop5) c.pretTitre = true;
+      }
+    } else {
+      c.rang = rangApresDefaiteCourse(c, a); p.rang = c.rang;
+      if (a.genre === 'titre' || prochainGardien(c) === null) c.pretTitre = false;
+      if (defaitesDeSuite(p) >= DEFAITES_COURSE) suite = 'fin';
     }
-    else if (p.org > 0) p.rang = Math.min(NON_CLASSE, p.rang + (titre ? 1 : 2));
-    const n = defaitesDeSuite(p);
-    if (n >= DEFAITES_FIN) suite = 'fin';
-    else if (n === DEFAITES_RENVOI && p.org > 0) suite = 'renvoi';
-    else if (suite === 'aucune' && refuge(p)) suite = 'descente';
-    if (!titre && tirer(p.h) < 0.5) p.bourreau = a.identite;
+  } else {
+    if (victoire) {
+      p.victoiresOrg++;
+      p.attente++;
+      const apres = rangApres(p, a);
+      if (a.genre === 'defense') { p.defenses++; p.totaux.defenses++; endurcir(p); }
+      else if (a.genre === 'titre') { p.champion = true; p.rang = 0; p.defenses = 0; suite = 'ceinture'; if (!p.ceintures.includes(p.org)) p.ceintures.push(p.org); }
+      else if (p.org === 0) { if (p.victoiresOrg >= VICTOIRES_AMATEUR) suite = 'signature'; }
+      else p.rang = apres;
+      // Les organisations du dessus appellent : après deux victoires de suite avec la ceinture à la taille,
+      // et dès la première si tu es déjà plus fort que leur champion. Après un refus, elles laissent passer deux autres victoires.
+      const trop = monNiveau(p) > ORGS[p.org].haut, attendu = trop ? 1 : 2;
+      if (suite === 'aucune' && p.org > 0 && (p.champion || trop) && p.attente >= attendu && victoiresDeSuite(p) >= attendu && recruteurs(p).length) suite = 'contrats';
+    } else {
+      if (p.champion) {
+        p.champion = false; p.rang = 1; suite = 'perdue';
+        if (rival) p.liste = [rival, ...p.liste.filter((x) => x !== rival)];
+      }
+      else if (p.org > 0) p.rang = Math.min(NON_CLASSE, p.rang + (titre ? 1 : 2));
+      const n = defaitesDeSuite(p);
+      if (n >= DEFAITES_FIN) suite = 'fin';
+      else if (n === DEFAITES_RENVOI && p.org > 0) suite = 'renvoi';
+      else if (suite === 'aucune' && refuge(p)) suite = 'descente';
+      if (!titre && tirer(p.h) < 0.5) p.bourreau = a.identite;
+    }
+    autresCombats(p, rival);
   }
-  autresCombats(p, rival);
-  const passif = victoire && tirer(p.h) < CHANCE_PASSIF[a.genre] ? tirerPassif(p.h, QUALITE_PASSIF + 0.3 * p.org) : null;
+  const chancePassif = p.mode === 'course' ? CHANCE_PASSIF_COURSE[a.genre] : CHANCE_PASSIF[a.genre];
+  const passif = victoire && tirer(p.h) < chancePassif ? tirerPassif(p.h, QUALITE_PASSIF + 0.3 * Math.min(SOMMET, p.org)) : null;
   if (passif) p.passifs.push(passif);
   p.bilan = {
     adversaire: a, resultat: r, victoire, bourse: gain, prime, interets, suite, rang: [avant, p.champion ? 0 : p.rang], moi: niv, jackpot, dernier, passif,
-    choix: victoire && !dernier ? tirerCartes(p.h, org.regle === 'choix' ? 4 : 3, poidsButin(p, a), cartesEnTout(p)) : [],
+    choix: victoire && !dernier && suite !== 'ultime' ? tirerCartes(p.h, org.regle === 'choix' ? 4 : 3, poidsButin(p, a), cartesEnTout(p)) : [],
   };
   p.phase = 'combat';
 }
@@ -456,6 +563,24 @@ export function continuer(p: Partie, carte: string | null): void {
   if (p.phase !== 'resultat' || !b) return;
   if (carte && b.choix.includes(carte)) ajouterCarte(p, carte);
   p.bilan = null;
+  if (p.mode === 'course') {
+    const c = p.course!;
+    if (b.suite === 'fin' || b.suite === 'ultime') { p.phase = 'fin'; p.offres = []; return; }
+    if (b.suite === 'ceinture' && c.etape < ETAPE_SECRETE) {
+      c.etape++;
+      p.org = c.etape;
+      c.rang = etapeCourse(c.etape).taille;
+      p.rang = c.rang;
+      c.gardiens = [];
+      c.pretTitre = false;
+      p.champion = false;
+      p.victoiresOrg = 0;
+      peupler(p);
+    }
+    p.phase = 'carriere';
+    proposer(p);
+    return;
+  }
   if (b.suite === 'fin' || b.dernier) { p.phase = 'fin'; p.offres = []; return; }
   if (b.suite === 'signature' || b.suite === 'contrats' || b.suite === 'ceinture' || b.suite === 'descente') {
     const l = b.suite === 'descente' ? [refuge(p)] : recruteurs(p);

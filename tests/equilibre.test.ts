@@ -178,11 +178,24 @@ describe('une carrière de la version d’avant', () => {
     const p = neuve(7) as unknown as Record<string, unknown> & Partie;
     const vieille = { ...structuredClone(p), version: 4, main: [{ id: 'lourde', niv: 5 }], passifs: undefined, identite: { ...p.identite, style: 'bagarre' } };
     const q = migrer(vieille)!;
-    expect(q.version).toBe(5);
+    expect(q.version).toBe(6);
+    expect(q.mode).toBe('carriere');
+    expect(q.course).toBeNull();
     expect(q.main[0].niv).toBe(NIV_MAX);
     expect(q.passifs).toEqual([]);
     expect(() => monNiveau(q)).not.toThrow();
     expect(migrer({ version: 3 })).toBeNull();
     expect(effets(q.main).lourde).toBeGreaterThan(0);
+  });
+  it('v5 → v6 : une sauvegarde v5 devient une carrière avec course à null', () => {
+    const p = neuve(11);
+    const v5 = { ...structuredClone(p), version: 5 } as Record<string, unknown>;
+    delete v5.mode;
+    delete v5.course;
+    const q = migrer(v5)!;
+    expect(q.version).toBe(6);
+    expect(q.mode).toBe('carriere');
+    expect(q.course).toBeNull();
+    expect(() => monNiveau(q)).not.toThrow();
   });
 });

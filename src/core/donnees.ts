@@ -36,7 +36,7 @@ export const DES_FORT = 1.6, DES_FAIBLE = 0.6;
 export const poidsDes = (id: string): number[] => { const t = style(id); return STATS.map((_, i) => (t.fort.includes(i) ? DES_FORT : t.faible.includes(i) ? DES_FAIBLE : 1)); };
 
 /** Ce qu'une organisation change pour toi. Toujours un avantage, et jamais réservé à un style : la difficulté vient de son niveau. */
-export type Regle = 'aucune' | 'relance' | 'bourses' | 'camp' | 'finition' | 'salle' | 'choix' | 'longs' | 'epiques';
+export type Regle = 'aucune' | 'relance' | 'bourses' | 'camp' | 'finition' | 'salle' | 'choix' | 'longs' | 'epiques' | 'couronne';
 export interface Org { nom: string; couleur: string; soiree: string; regle: Regle; texte: string; bas: number; haut: number; bourse: number }
 
 /**
@@ -56,12 +56,27 @@ export const ORGS: readonly Org[] = [
   { nom: 'Fighting Pacific', couleur: '#1FB2D6', soiree: 'Fighting Pacific', regle: 'epiques', texte: 'Cartes gagnées : épiques au moins', bas: 327, haut: 497, bourse: 10000 },
 ];
 export const SOMMET = ORGS.length - 1;
+/** La neuvième organisation secrète du mode course : jamais montrée avant d'avoir battu le champion du Fighting Pacific. */
+export const ETAPE_SECRETE = ORGS.length;
+export const ORG_SECRETE: Org = {
+  nom: 'Black Crown',
+  couleur: '#E0283E',
+  soiree: 'Black Crown',
+  regle: 'couronne',
+  texte: '5 rounds à chaque combat, cartes épiques au moins',
+  bas: 560,
+  haut: 960,
+  bourse: 14000,
+};
+export const orgParIndice = (i: number): Org => (i === ETAPE_SECRETE ? ORG_SECRETE : ORGS[i]);
 /** La forme de l'échelle dans une organisation : au-dessus de 1, le haut du classement se resserre. */
 export const COURBE_RANG = 1.8;
 /** Un pro sans contrat ne redevient pas amateur : il combat où on le prend, au même niveau. */
 export const SANS_CONTRAT: Org = { ...ORGS[0], nom: 'Sans contrat', soiree: 'Gala régional' };
 
 export const DEFAITES_FIN = 4;
+/** En mode course, trois défaites d'affilée mettent fin à la partie, dès le circuit amateur. */
+export const DEFAITES_COURSE = 3;
 /** Défaites d'affilée qui font perdre le contrat. */
 export const DEFAITES_RENVOI = 3;
 export const VICTOIRES_AMATEUR = 3;
